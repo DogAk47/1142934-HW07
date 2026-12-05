@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>黑白棋音訊試聽台</title>
+  <style>
+    :root { color-scheme: dark; --ink: #eef1ed; --dim: #a4ada9; --line: #303b39; --panel: #171f20;
+      --chifuyu: #8ec5e8; --teto: #f27880; --teto-fill: #d9333f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101617; color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+    main { width: min(1220px, 100%); margin: auto; padding: clamp(18px, 3.2vw, 42px); }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(26px, 4vw, 43px); letter-spacing: -.045em; line-height: 1.12; }
+    h2 { font-size: 14px; }
+    small, output { font-variant-numeric: tabular-nums; }
+    button, select, input { font: inherit; }
+    button, select { color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: #222e2d; }
+    button { cursor: pointer; min-height: 38px; padding: 6px 13px; }
+    button:hover:not(:disabled) { border-color: #87968f; background: #2b3c39; }
+    button:disabled { opacity: .48; cursor: default; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #e1eb83; outline-offset: 2px; }
+    button.primary { background: #d8e58a; border-color: #d8e58a; color: #1a2112; font-weight: 700; }
+    button.primary:hover:not(:disabled) { background: #edf4b6; }
+    input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent, #d8e58a); }
+    progress { width: 104px; height: 7px; accent-color: #d8e58a; }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 22px; flex-wrap: wrap; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+    .sides { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 9px; font-size: 14px; }
+    .chifuyu { --accent: var(--chifuyu); }
+    .teto { --accent: var(--teto); }
+    .sides span, .side-button { color: var(--accent); }
+    .clock { display: flex; align-items: center; gap: 13px; white-space: nowrap; }
+    .clock strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+    .clock output { color: var(--dim); min-width: 78px; }
+    .dots { display: grid; grid-template-columns: repeat(4, 9px); gap: 5px; }
+    .dots span { width: 9px; height: 9px; border-radius: 50%; background: #35413c; }
+    .dots [data-active] { background: #d8e58a; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 0; }
+    .sound-choice { display: flex; align-items: center; gap: 6px; }
+    .volume { display: grid; grid-template-columns: max-content minmax(72px, 110px); align-items: center; gap: 8px; margin-left: auto; font-size: 13px; }
+    .loading { color: var(--dim); display: flex; align-items: center; gap: 6px; min-height: 20px; font-size: 12px; }
+    .loading[hidden] { display: none; }
+    .board-scroll { overflow-x: auto; padding: 3px 3px 8px; margin-inline: -3px; }
+    .mixer { display: grid; grid-template-columns: 136px repeat(8, minmax(78px, 1fr)); gap: 5px; min-width: 800px; }
+    .intersection { display: flex; flex-direction: column; justify-content: end; min-height: 98px; padding: 11px; color: var(--dim); border: 1px solid var(--line); background: var(--panel); border-radius: 7px; }
+    .intersection strong { color: var(--ink); }
+    .track { display: grid; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 4px; min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 7px; background: var(--panel); }
+    .track:has(button[aria-pressed=true]) { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); }
+    .track button, .track input { grid-column: 1 / -1; }
+    .track button { padding: 3px 4px; min-height: 29px; color: var(--accent); font-size: 12px; font-weight: 660; line-height: 1.25; }
+    .track button[aria-pressed=true] { color: #101719; border-color: var(--accent); background: var(--accent); }
+    .track small { overflow: hidden; color: var(--dim); font-size: 10px; white-space: nowrap; }
+    .track .source { overflow-wrap: anywhere; white-space: normal; }
+    .track [data-source=loop], .track [data-source=vocal] { color: var(--accent); }
+    .cell { position: relative; min-height: 54px; aspect-ratio: 1.55; padding: 0; background: #1d3330; color: #92a39a; font-size: 11px; border: 1px solid #304441; border-radius: 4px; }
+    .cell.shade { background: #203a35; }
+    .cell:hover:not(:disabled) { background: #2c4a44; }
+    .cell.corner { border-color: #738d7c; }
+    .cell .coordinate { position: absolute; top: 2px; left: 5px; }
+    .cell .stone { display: none; position: absolute; inset: 0; margin: auto; width: 50%; max-width: 34px; aspect-ratio: 1; height: auto; border-radius: 50%; }
+    .cell[data-side] .stone { display: block; }
+    .cell[data-side=chifuyu] .stone { background: var(--chifuyu); }
+    .cell[data-side=teto] .stone { background: var(--teto-fill); }
+    .cell.recent .stone { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 10px; margin-top: 8px; }
+    .actions section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+    .actions h2 { margin-bottom: 8px; }
+    .action-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+    .action-row label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+    select { min-height: 35px; padding: 4px 7px; }
+    input[type=number] { color: var(--ink); background: #222e2d; border: 1px solid var(--line); border-radius: 6px; width: 4.1em; padding: 5px; }
+    #status { min-height: 26px; margin: 10px 0 0; color: var(--dim); font-size: 13px; }
+    @media (max-width: 580px) { .volume { margin-left: 0; } .toolbar { gap: 6px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>黑白棋音訊試聽台</h1>
+        <p class="sides"><small>暗色電子放克</small><span class="chifuyu">花隈千冬 · 直行</span><span class="teto">重音テト · 橫列</span></p>
+      </div>
+      <div class="clock" aria-label="播放位置">
+        <div class="dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <strong id="bpm">—</strong><small>BPM</small><output id="position"></output>
+      </div>
+    </header>
+
+    <div class="toolbar" aria-label="播放與混音控制">
+      <button type="button" id="start" class="primary">Start</button>
+      <button type="button" id="stop" disabled>Stop</button>
+      <button type="button" id="funk-mix">電子放克混音</button>
+      <label class="sound-choice">鋼琴高音部
+        <select id="piano-variant">
+          <option value="flourish" selected>高音琶音跑句</option>
+          <option value="chords">A · 短和弦</option>
+          <option value="reply">B · 三音回應</option>
+          <option value="original">原版跑句</option>
+        </select>
+      </label>
+      <label class="sound-choice">鼓音色
+        <select id="drum-kit">
+          <option value="tightkit" selected>柔和近收鼓組</option>
+          <option value="kit">電子 808 鼓組</option>
+        </select>
+      </label>
+      <button type="button" id="all">全開</button>
+      <button type="button" id="none">全關</button>
+      <button type="button" id="random">隨機組合</button>
+      <div class="loading" id="loading" hidden><progress id="progress" max="1" value="0" aria-label="取樣載入進度"></progress><output id="percent">0%</output></div>
+      <label class="volume">主音量 <input id="volume" type="range" min="0" max="100" value="85"></label>
+    </div>
+
+    <div class="board-scroll" role="region" tabindex="0" aria-label="八乘八棋盤與音軌控制">
+      <div id="mixer" class="mixer">
+        <div class="intersection"><strong>8 × 8 混音盤</strong><small>點格子試落子</small></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <section>
+        <h2>模擬落子</h2>
+        <div class="action-row">
+          <select id="side" aria-label="落子角色"><option value="chifuyu">花隈千冬</option><option value="teto">重音テト</option></select>
+          <label>翻子 <input id="flips" type="number" min="0" max="60" value="4" disabled></label>
+          <label><input id="random-flips" type="checkbox" checked> 隨機</label>
+        </div>
+      </section>
+      <section>
+        <h2>佔角過門</h2>
+        <div class="action-row">
+          <button type="button" data-corner="chifuyu" class="side-button chifuyu" disabled>千冬佔角</button>
+          <button type="button" data-corner="teto" class="side-button teto" disabled>Teto 佔角</button>
+        </div>
+      </section>
+      <section>
+        <h2>結局</h2>
+        <div class="action-row">
+          <button type="button" data-ending="chifuyu" class="side-button chifuyu" disabled>千冬勝</button>
+          <button type="button" data-ending="teto" class="side-button teto" disabled>Teto 勝</button>
+          <button type="button" data-ending="draw" disabled>和局</button>
+        </div>
+      </section>
+    </div>
+    <p id="status" role="status">按 Start 試聽。播放中也能切換鋼琴版本和鼓音色。</p>
+  </main>
+
+  <script src="js/samples-data.js"></script>
+  <script src="js/preview-drums-data.js"></script>
+  <script src="js/audio.js"></script>
+  <script>
+    (() => {
+      'use strict';
+      const audio = window.GameAudio;
+      const $ = id => document.getElementById(id);
+      const pianoVariant = $('piano-variant');
+      const drumKit = $('drum-kit');
+      const mixer = $('mixer');
+      const transportButtons = document.querySelectorAll('[data-corner], [data-ending]');
+      const dots = [...document.querySelectorAll('.dots span')];
+      const sides = { chifuyu: '千冬', teto: 'Teto' };
+      const funkMix = {
+        chifuyu: [.74, .84, 0, .60, .74, .48, 0, 0],
+        teto: [.93, .88, 1, .47, .48, .84, 0, .52],
+      };
+      const initial = audio.getState();
+      const cards = { chifuyu: [], teto: [] };
+      let recent;
+      let pulse;
+      let run = 0;
+
+      function makeTrack(side, index) {
+        const name = side === 'chifuyu' && index === 1 ? '鋼琴高音部' : initial.tracks[side][index].name;
+        const card = document.createElement('div');
+        card.className = `track ${side}`;
+        card.innerHTML = '<button type="button" aria-pressed="false"></button>'
+          + '<input type="range" min="0" max="100" value="0"><small class="source"></small><small class="level"></small>';
+        const [button, slider, source, level] = card.children;
+        const label = `${sides[side]} ${side === 'chifuyu' ? '直行' : '橫列'} ${index + 1} ${name}`;
+        button.textContent = name;
+        button.setAttribute('aria-label', label);
+        slider.setAttribute('aria-label', `${label} 音量`);
+        cards[side][index] = { button, slider, source, level, restore: 1 };
+        button.addEventListener('click', () => {
+          const item = cards[side][index];
+          audio.setTrackLevel(side, index, Number(slider.value) > 0 ? 0 : item.restore);
+          refreshTracks();
+        });
+        slider.addEventListener('input', () => {
+          audio.setTrackLevel(side, index, Number(slider.value) / 100);
+          refreshTracks();
+        });
+        return card;
+      }
+
+      function makeCell(row, col) {
+        const cell = document.createElement('button');
+        const coordinate = `${'ABCDEFGH'[col]}${row + 1}`;
+        cell.type = 'button';
+        cell.className = 'cell';
+        if ((row + col) % 2) cell.classList.add('shade');
+        if ([0, 7].includes(row) && [0, 7].includes(col)) cell.classList.add('corner');
+        cell.setAttribute('aria-label', `${coordinate} 落子`);
+        cell.innerHTML = `<span class="coordinate">${coordinate}</span><span class="stone" aria-hidden="true"></span>`;
+        cell.disabled = true;
+        cell.addEventListener('click', () => {
+          const side = $('side').value;
+          const flips = $('random-flips').checked ? Math.floor(Math.random() * 10)
+            : Math.max(0, Math.min(60, Math.trunc(Number($('flips').value) || 0)));
+          recent?.classList.remove('recent');
+          recent = cell;
+          cell.dataset.side = side;
+          cell.classList.add('recent');
+          audio.onMove({ side, row, col, flips });
+          $('status').textContent = `${sides[side]}落子 ${coordinate}，翻 ${flips} 枚。`;
+        });
+        return cell;
+      }
+
+      for (let col = 0; col < 8; col++) mixer.append(makeTrack('chifuyu', col));
+      for (let row = 0; row < 8; row++) {
+        mixer.append(makeTrack('teto', row));
+        for (let col = 0; col < 8; col++) mixer.append(makeCell(row, col));
+      }
+
+      function refreshTracks() {
+        const { levels, sources, tracks } = audio.getState();
+        pianoVariant.disabled = sources.chifuyu[1] === 'loop';
+        for (const side of Object.keys(cards)) {
+          cards[side].forEach((card, index) => {
+            const value = levels[side][index];
+            const source = sources[side][index];
+            if (value > 0) card.restore = value;
+            card.button.setAttribute('aria-pressed', String(value > 0));
+            card.slider.value = Math.round(value * 100);
+            card.level.textContent = `${card.slider.value}%`;
+            card.source.dataset.source = source;
+            const label = source === 'loop' ? 'Loop 檔' : source === 'vocal' ? '人聲' : '程式彈奏';
+            card.source.textContent = tracks[side][index].vocal && source === 'pattern' ? '佔位・程式彈奏' : label;
+            card.source.title = card.source.textContent;
+          });
+        }
+      }
+
+      function showPosition(bar, beat) {
+        const loopBar = (bar - 1) % initial.loopBars + 1;
+        $('position').value = `第 ${loopBar}／${initial.loopBars} 小節 · ${beat} 拍`;
+      }
+
+      function updateTransport() {
+        const { playing, ending, bar, beat } = audio.getState();
+        $('start').disabled = playing;
+        $('stop').disabled = !playing;
+        for (const button of [...transportButtons, ...mixer.querySelectorAll('.cell')]) button.disabled = !playing || ending;
+        showPosition(bar, beat);
+        if (!playing) {
+          clearTimeout(pulse);
+          dots.forEach(dot => dot.removeAttribute('data-active'));
+        }
+      }
+
+      $('bpm').textContent = initial.bpm;
+      $('volume').value = Math.round(initial.masterVolume * 100);
+      window.GameAudioPreview.setPianoVariant(pianoVariant.value);
+      window.GameAudioPreview.setDrumKit(drumKit.value);
+      audio.setAllLevels(funkMix);
+      refreshTracks();
+      updateTransport();
+      audio.onBeat(({ beat, bar }) => {
+        showPosition(bar, beat);
+        dots.forEach((dot, index) => dot.toggleAttribute('data-active', index + 1 === beat));
+        clearTimeout(pulse);
+        pulse = setTimeout(() => dots[beat - 1].removeAttribute('data-active'), 140);
+      });
+
+      $('start').addEventListener('click', async () => {
+        $('start').disabled = true;
+        $('loading').hidden = false;
+        $('status').textContent = '正在解碼取樣…';
+        try {
+          await audio.init(value => {
+            $('progress').value = value;
+            $('percent').value = `${Math.floor(value * 100)}%`;
+          });
+          audio.start();
+          ++run;
+          $('status').textContent = '播放中。音軌會在下一個十六分音符格加入。';
+        } catch (error) {
+          $('status').textContent = error.message;
+        } finally {
+          refreshTracks();
+          updateTransport();
+        }
+      });
+      $('stop').addEventListener('click', () => {
+        ++run;
+        audio.stop();
+        $('status').textContent = '已停止。';
+        updateTransport();
+      });
+      $('volume').addEventListener('input', event => audio.setMasterVolume(Number(event.target.value) / 100));
+      pianoVariant.addEventListener('change', () => {
+        const bar = window.GameAudioPreview.setPianoVariant(pianoVariant.value);
+        const label = pianoVariant.selectedOptions[0].textContent;
+        $('status').textContent = bar === null ? `鋼琴已選擇「${label}」。` : `鋼琴將在第 ${bar} 小節切換為「${label}」。`;
+      });
+      drumKit.addEventListener('change', () => {
+        window.GameAudioPreview.setDrumKit(drumKit.value);
+        $('status').textContent = `已選擇「${drumKit.selectedOptions[0].textContent}」。`;
+      });
+      $('random-flips').addEventListener('change', event => { $('flips').disabled = event.target.checked; });
+
+      function setMix(makeLevel) {
+        audio.setAllLevels(Object.fromEntries(Object.keys(sides).map(side => [side, Array.from({ length: 8 }, makeLevel)])));
+        refreshTracks();
+      }
+      $('funk-mix').addEventListener('click', () => {
+        audio.setAllLevels(funkMix);
+        refreshTracks();
+      });
+      $('all').addEventListener('click', () => setMix(() => 1));
+      $('none').addEventListener('click', () => setMix(() => 0));
+      $('random').addEventListener('click', () => setMix(() => Math.random() < .48 ? 0 : .55 + Math.random() * .45));
+
+      for (const button of document.querySelectorAll('[data-corner]')) {
+        button.addEventListener('click', () => {
+          audio.onCorner(button.dataset.corner);
+          $('status').textContent = `${sides[button.dataset.corner]}的過門已排到下一小節。`;
+        });
+      }
+      for (const button of document.querySelectorAll('[data-ending]')) {
+        button.addEventListener('click', async () => {
+          const current = run;
+          const ending = audio.playEnding(button.dataset.ending);
+          $('status').textContent = `${button.textContent}的結局曲將在下一小節開始。`;
+          updateTransport();
+          await ending;
+          if (current !== run) return;
+          $('status').textContent = `${button.textContent}的結局曲播放完畢。`;
+          updateTransport();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

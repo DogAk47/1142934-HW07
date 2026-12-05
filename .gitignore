@@ -1,0 +1,15 @@
+/VOICE/
+node_modules/
+dist/
+
+# Claude studio: raw sample cache and analysis venv
+tools/studio/cache/
+tools/music-research/.venv/
+tools/music-research/out/
+
+__pycache__/
+tools/music-research/.cache/
+
+# 本機還原點和試聽草稿（可重新產生，不上傳）
+backups/
+studio/drafts/

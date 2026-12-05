@@ -1,0 +1,24 @@
+{
+  "name": "hw07-othello-mix",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:offline": "node scripts/offline.mjs",
+    "art": "node tools/art/build-art.mjs",
+    "test": "node tests/test-movegen.mjs && node tests/test-search.mjs && node tests/test-core.mjs",
+    "test:strength": "node tests/test-strength.mjs",
+    "test:timing": "node tests/test-timing.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "vite": "7.2.2"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
