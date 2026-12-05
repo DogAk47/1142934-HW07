@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>千冬 × テト 混音台（Claude 版）</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d14; --panel: #131724; --panel2: #181d2d; --line: #262d42; --ink: #eef0f7; --dim: #9aa2b8; --faint: #5d6680;
+    --chifuyu: #8ec5e8; --chifuyu-deep: #2f6f99; --teto: #ff6b78; --teto-deep: #a8202d; --gold: #f4d27a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(1200px 600px at 50% -200px, #1a2140 0%, var(--bg) 60%); color: var(--ink);
+    font: 15px/1.55 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; min-height: 100vh; }
+  main { width: min(1180px, 100%); margin: 0 auto; padding: 22px clamp(14px, 3vw, 34px) 60px; }
+  h1, h2, h3, p { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  header { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: end; }
+  h1 { font-size: clamp(24px, 3.4vw, 36px); letter-spacing: -0.02em; font-weight: 800; }
+  h1 .c { color: var(--chifuyu); } h1 .t { color: var(--teto); }
+  .sub { color: var(--dim); font-size: 14px; margin-top: 4px; }
+  .clock { display: flex; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
+  .beats { display: grid; grid-template-columns: repeat(4, 12px); gap: 6px; }
+  .beats i { width: 12px; height: 12px; border-radius: 50%; background: #2a3148; transition: background .08s, transform .08s; }
+  .beats i.on { background: var(--gold); transform: scale(1.25); }
+  .clock .pos { min-width: 150px; text-align: right; }
+  .clock .pos b { font-size: 20px; display: block; line-height: 1.1; }
+  .clock .pos small { color: var(--dim); }
+
+  canvas#spectrum { width: 100%; height: 56px; display: block; margin: 16px 0 6px; border-radius: 10px; background: #0e1220; }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; }
+  .btn { border: 1px solid var(--line); background: var(--panel2); border-radius: 9px; padding: 8px 14px; min-height: 38px; }
+  .btn:hover:not(:disabled) { border-color: #4a5577; background: #20263a; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.primary { background: var(--gold); border-color: var(--gold); color: #1d1606; font-weight: 800; padding-inline: 20px; }
+  .btn.primary:hover:not(:disabled) { background: #ffe39b; }
+  .btn.c { color: var(--chifuyu); } .btn.t { color: var(--teto); }
+  .sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
+  label.knob { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
+  label.knob input[type=range] { width: 110px; accent-color: var(--gold); }
+  label.knob output { min-width: 3.2em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .progress { display: none; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
+  .progress.show { display: inline-flex; }
+  .progress progress { width: 120px; height: 6px; accent-color: var(--gold); }
+
+  /* 棋盤混音台 */
+  .stagewrap { overflow-x: auto; padding-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: 150px repeat(8, minmax(84px, 1fr)); grid-auto-rows: auto; gap: 6px; min-width: 860px; margin-top: 8px; }
+  .corner { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; color: var(--dim); font-size: 12.5px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+  .corner .side-pick { display: flex; gap: 4px; }
+  .corner .side-pick button { flex: 1; border: 1px solid var(--line); background: transparent; border-radius: 7px; padding: 4px 0; font-size: 12.5px; }
+  .corner .side-pick button[aria-pressed=true].c { background: var(--chifuyu); color: #08202f; border-color: var(--chifuyu); font-weight: 700; }
+  .corner .side-pick button[aria-pressed=true].t { background: var(--teto); color: #2a0509; border-color: var(--teto); font-weight: 700; }
+
+  .track { position: relative; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 9px 9px 8px; display: grid; gap: 5px; min-width: 0; --accent: var(--chifuyu); --deep: var(--chifuyu-deep); }
+  .track.teto { --accent: var(--teto); --deep: var(--teto-deep); }
+  .track button.toggle { all: unset; cursor: pointer; display: grid; gap: 1px; border-radius: 6px; }
+  .track button.toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .track .name { font-weight: 700; font-size: 13.5px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track .meta { font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track .led { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: #2a3148; transition: background .05s; }
+  .track.on { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 38%, var(--panel)) 0%, var(--panel) 100%); }
+  .track.on .led.hit { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .track input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); height: 14px; }
+  .track .src { font-size: 10.5px; color: var(--faint); }
+  .track .src.real { color: var(--accent); }
+  .col-label, .row-label { color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+
+  .cell { aspect-ratio: 1.3; min-height: 56px; border: 1px solid #1f2638; border-radius: 10px; background: #10141f; position: relative; padding: 0; }
+  .cell:hover { border-color: #3a4566; background: #151a29; }
+  .cell .coord { position: absolute; left: 6px; top: 4px; font-size: 10px; color: #3d4762; }
+  .cell .stone { position: absolute; inset: 0; margin: auto; width: 46%; aspect-ratio: 1; border-radius: 50%; transform: scale(0); transition: transform .14s; }
+  .cell[data-side=chifuyu] .stone { transform: scale(1); background: radial-gradient(circle at 35% 30%, #d9f0ff, var(--chifuyu) 55%, var(--chifuyu-deep)); box-shadow: 0 0 14px #8ec5e855; }
+  .cell[data-side=teto] .stone { transform: scale(1); background: radial-gradient(circle at 35% 30%, #ffd0d4, var(--teto) 55%, var(--teto-deep)); box-shadow: 0 0 14px #ff6b7855; }
+  .cell.col-on { background: linear-gradient(180deg, #8ec5e812, transparent 70%); }
+  .cell.row-on { background: linear-gradient(90deg, #ff6b7812, transparent 70%); }
+  .cell.col-on.row-on { background: linear-gradient(135deg, #8ec5e812, #ff6b7812); }
+
+  .status { min-height: 24px; color: var(--dim); font-size: 13.5px; margin-top: 10px; }
+  .events { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; margin-top: 14px; }
+  .events section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .events h2 { font-size: 13px; color: var(--dim); font-weight: 700; margin-bottom: 8px; }
+  .events .row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  details.notes { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px; }
+  details.notes summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+  details.notes h3 { font-size: 14px; margin: 14px 0 6px; color: var(--gold); }
+  details.notes p, details.notes li { color: #c9cee0; font-size: 13.5px; }
+  details.notes ul { margin: 0; padding-left: 1.2em; }
+  details.notes a { color: var(--chifuyu); }
+  table.ref { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+  table.ref th, table.ref td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  table.ref th { color: var(--dim); font-weight: 600; }
+  table.ref tr.mine td { color: var(--gold); }
+  .credits { color: var(--dim); font-size: 12px; line-height: 1.6; margin: 14px 0 4px; }
+  .credits a { color: inherit; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1><span class="c">花隈千冬</span> × <span class="t">重音テト</span> 混音台</h1>
+      <p class="sub">Claude 版 · F 小調 · 124 BPM · 8 小節一輪 · 真樂器取樣（CC0／CC BY）</p>
+    </div>
+    <div class="clock" aria-label="播放位置">
+      <div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="pos"><b id="pos">— / 8</b><small id="chord">和弦 —</small></div>
+    </div>
+  </header>
+
+  <canvas id="spectrum" width="1100" height="56" aria-hidden="true"></canvas>
+
+  <div class="bar" role="toolbar" aria-label="播放控制">
+    <button class="btn primary" id="start">▶ 開始</button>
+    <button class="btn" id="stop" disabled>■ 停止</button>
+    <span class="progress" id="progress"><progress id="prog" max="1" value="0"></progress><span id="pct">0%</span></span>
+    <span class="sep"></span>
+    <button class="btn" data-preset="opening" title="開局：四顆棋子，每條線都平手">開局</button>
+    <button class="btn" data-preset="midgame" title="一個中盤局面">中盤示範</button>
+    <button class="btn c" data-preset="chifuyu">千冬優勢</button>
+    <button class="btn t" data-preset="teto">テト優勢</button>
+    <button class="btn" data-preset="all">16 軌全開</button>
+    <button class="btn" data-preset="random">隨機組合</button>
+    <span class="sep"></span>
+    <label class="knob">搖擺 <input type="range" id="swing" min="50" max="62" step="1" value="54"><output id="swingOut">54%</output></label>
+    <label class="knob">音量 <input type="range" id="vol" min="0" max="100" value="85"><output id="volOut">85</output></label>
+  </div>
+
+  <div class="stagewrap" role="region" aria-label="棋盤混音台" tabindex="0">
+    <div class="grid" id="grid">
+      <div class="corner">
+        <span>點格子放棋子；同一直行千冬比較多、同一橫列テト比較多，那一軌就會響（和遊戲規則相同）。</span>
+        <div class="side-pick" role="group" aria-label="放哪一方的棋子">
+          <button class="c" id="pick-c" aria-pressed="true">千冬</button>
+          <button class="t" id="pick-t" aria-pressed="false">テト</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="status" id="status" role="status">按「開始」載入取樣（約 3.5 MB，第一次要幾秒）。</p>
+
+  <div class="events">
+    <section>
+      <h2>佔角過門（下一小節）</h2>
+      <div class="row">
+        <button class="btn c" data-corner="chifuyu" disabled>千冬佔角</button>
+        <button class="btn t" data-corner="teto" disabled>テト佔角</button>
+      </div>
+    </section>
+    <section>
+      <h2>結局（下一小節開始，播完自動停止）</h2>
+      <div class="row">
+        <button class="btn c" data-ending="chifuyu" disabled>千冬勝</button>
+        <button class="btn t" data-ending="teto" disabled>テト勝</button>
+        <button class="btn" data-ending="draw" disabled>平手</button>
+      </div>
+    </section>
+  </div>
+
+  <details class="notes">
+    <summary>這一版怎麼來的：參考曲分析與研究依據</summary>
+
+    <h3>你給的四首參考曲（程式實測）</h3>
+    <table class="ref">
+      <thead><tr><th>曲目</th><th>速度</th><th>調性</th><th>和弦型態</th><th>十六分搖擺</th></tr></thead>
+      <tbody>
+        <tr><td>ヤラララ（ABM）</td><td>126</td><td>E♭ 大調</td><td>maj7 53%、add9 27%、m7 10%</td><td>直（52%）</td></tr>
+        <tr><td>好きな隙間（ABM）</td><td>120</td><td>F 小調</td><td>maj7 44%、add9 28%、sus4 13%</td><td>直（51%）</td></tr>
+        <tr><td>展示中毒（ABM）</td><td>110</td><td>A♭ 小調</td><td>maj7 34%、add9 28%、m7 25%</td><td>直（50%）</td></tr>
+        <tr><td>プアプア（東京真中）</td><td>120</td><td>E♭ 小調</td><td>add9 43%、maj7 32%、m7 15%</td><td>微搖擺（59%）</td></tr>
+        <tr class="mine"><td>這一版</td><td>124</td><td>F 小調</td><td>maj7／m7／屬七＋add9 色彩</td><td>54%（可調）</td></tr>
+      </tbody>
+    </table>
+    <p>共同點：降號小調、大量 maj7 與 add9 的「城市感」和聲；低頻（60–250 Hz）最飽滿、高頻收斂；八分音符的低音律動很密。這版照這個輪廓寫，旋律與編曲全部原創。</p>
+
+    <h3>設計依據</h3>
+    <ul>
+      <li><b>中度切分最想讓人動</b>：大鼓固定落在第 1、3 拍，再加少量反拍推進，切分度落在中段。<a href="https://doi.org/10.1371/journal.pone.0094446" target="_blank" rel="noopener">Witek et al. 2014</a></li>
+      <li><b>和聲中等複雜就好</b>：用 maj7、m7、屬七，不用高度變化和弦；律動感在和聲太複雜時會下降。<a href="https://doi.org/10.1371/journal.pone.0204539" target="_blank" rel="noopener">Matthews et al. 2019</a></li>
+      <li><b>124 BPM</b>：參考曲中位數 120，DJ 曲庫與敲拍實驗的偏好速度集中在 115–127、峰值約 125。<a href="https://sonicscoop.com/?p=52876" target="_blank" rel="noopener">Moelants 2002（二手摘要）</a></li>
+      <li><b>低音負責節奏</b>：大鼓與貝斯撐起拍點，其他聲部讓開低頻。<a href="https://doi.org/10.1073/pnas.1801421115" target="_blank" rel="noopener">Lenc et al. 2018</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4104866" target="_blank" rel="noopener">Hove et al. 2014</a></li>
+      <li><b>新聲部進場會抓注意力</b>：所以最顯眼的人聲放在要到中後盤才拿得到的邊線（直行 a、h，橫列 1、8），開局常易手的中央線放細的織體。<a href="https://doi.org/10.1037/a0037154" target="_blank" rel="noopener">Hurley, Martens & Janata 2014</a></li>
+      <li><b>拍點對齊，不加隨機時間誤差</b>：完全對齊格線的鼓組評分最好，所以只用整體一致的搖擺和力度變化。<a href="https://doi.org/10.1177/1029864913486793" target="_blank" rel="noopener">Frühauf et al. 2013</a></li>
+      <li><b>任意組合都不糊</b>：各聲部分開音域與節奏位置，千冬唱每小節前半、テト在後半回應；鍵盤與吉他用共同音連接和弦。<a href="https://doi.org/10.1525/mp.2001.19.1.1" target="_blank" rel="noopener">Huron 2001</a></li>
+    </ul>
+    <p>完整說明、16 軌表與取樣授權見同資料夾的 DESIGN.md 與 CREDITS.md。</p>
+  </details>
+  <p class="credits">取樣：鼓組來自 Naked Drums（Wilkinson Audio，SFZ 版由 kinwie 製作，<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）；Rhodes 來自 jRhodes3d／jRhodes3c（Jeff Learman，<a href="https://github.com/sfzinstruments/jlearman.jRhodes3d" target="_blank" rel="noopener">github.com/sfzinstruments/jlearman.jRhodes3d</a>，<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）；Wurlitzer EP200 來自 Greg Sullivan（<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>）；其餘為 Karoryfer Samples、Versilian Studios 的 CC0 音色庫。皆經裁切與轉檔，詳見 CREDITS.md。<br>人聲：Synthesizer V AI 花隈千冬 ライト版を使用／Synthesizer V AI 重音テト ライト版を使用（旋律與歌詞為原創）。</p>
+</main>
+
+<script src="samples-data.js"></script>
+<script src="song.js"></script>
+<script src="engine.js"></script>
+<script>
+(() => {
+  'use strict';
+  const audio = window.StudioAudio;
+  const song = audio.song;
+  const $ = (id) => document.getElementById(id);
+  const SIDES = ['chifuyu', 'teto'];
+  const INST_LABEL = { voxl: '人聲佔位（あ）', voxs: '人聲切片佔位', cgtr: 'Gretsch 清音', piano: '鋼琴', drums: 'Naked Drums', strings: '小提琴群', rhodes: 'Rhodes 電鋼琴', pizz: '小提琴撥奏', bass: '電貝斯', wurli: 'Wurlitzer', gtr: 'Gretsch 電吉他', slide808: '合成 808（正弦＋飽和）' };
+  const tiles = { chifuyu: [], teto: [] };
+  const board = new Array(64).fill(null);
+  const cells = [];
+  let linked = true;
+  let pickSide = 'chifuyu';
+  let levels = { chifuyu: new Array(8).fill(0), teto: new Array(8).fill(0) };
+  let raf = 0;
+  let run = 0;
+
+  function makeTile(side, k) {
+    const t = song.tracks[side][k];
+    const el = document.createElement('div');
+    el.className = `track ${side}`;
+    const lineName = side === 'chifuyu' ? `直行 ${'abcdefgh'[k]}` : `橫列 ${k + 1}`;
+    el.innerHTML = `<span class="led"></span><button class="toggle" aria-pressed="false"><span class="name"></span><span class="meta"></span></button>`
+      + `<input type="range" min="0" max="100" value="100"><span class="src"></span>`;
+    const [led, btn, slider, src] = el.children;
+    btn.querySelector('.name').textContent = t.name;
+    btn.querySelector('.meta').textContent = `${lineName} · ${INST_LABEL[t.inst] || t.inst}`;
+    btn.setAttribute('aria-label', `${side === 'chifuyu' ? '千冬' : 'テト'} ${lineName} ${t.name}`);
+    slider.setAttribute('aria-label', `${t.name} 音量`);
+    btn.addEventListener('click', () => {
+      linked = false;
+      levels[side][k] = levels[side][k] > 0 ? 0 : Number(slider.value) / 100 || 1;
+      applyLevels();
+      say('手動模式：音軌開關不再跟著棋盤。按「開局」或「中盤示範」可回到連動。');
+    });
+    slider.addEventListener('input', () => {
+      if (levels[side][k] > 0) { levels[side][k] = Number(slider.value) / 100; applyLevels(); }
+    });
+    tiles[side][k] = { el, led, btn, slider, src, meta: btn.querySelector('.meta'), lineName };
+    return el;
+  }
+
+  function makeCell(r, c) {
+    const el = document.createElement('button');
+    el.className = 'cell';
+    el.innerHTML = `<span class="coord">${'abcdefgh'[c]}${r + 1}</span><span class="stone"></span>`;
+    el.setAttribute('aria-label', `${'abcdefgh'[c]}${r + 1}`);
+    el.addEventListener('click', () => {
+      const i = r * 8 + c;
+      const was = board[i];
+      board[i] = was === pickSide ? null : pickSide;
+      if (board[i]) audio.onMove({ side: pickSide, row: r, col: c, flips: Math.floor(Math.random() * 8) });
+      linked = true;
+      renderBoard();
+    });
+    cells[r * 8 + c] = el;
+    return el;
+  }
+
+  const grid = $('grid');
+  for (let k = 0; k < 8; k++) grid.append(makeTile('chifuyu', k));
+  for (let r = 0; r < 8; r++) {
+    grid.append(makeTile('teto', r));
+    for (let c = 0; c < 8; c++) grid.append(makeCell(r, c));
+  }
+
+  /** 和遊戲 computeLevels 相同：直行千冬多 → 千冬該軌開；橫列テト多 → テト該軌開 */
+  function levelsFromBoard() {
+    const out = { chifuyu: new Array(8).fill(0), teto: new Array(8).fill(0) };
+    for (let k = 0; k < 8; k++) {
+      let cC = 0, cT = 0, rC = 0, rT = 0;
+      for (let j = 0; j < 8; j++) {
+        const vc = board[j * 8 + k]; if (vc === 'chifuyu') cC++; else if (vc === 'teto') cT++;
+        const vr = board[k * 8 + j]; if (vr === 'chifuyu') rC++; else if (vr === 'teto') rT++;
+      }
+      out.chifuyu[k] = cC > cT ? 1 : 0;
+      out.teto[k] = rT > rC ? 1 : 0;
+    }
+    return out;
+  }
+
+  function renderBoard() {
+    cells.forEach((el, i) => { if (board[i]) el.dataset.side = board[i]; else delete el.dataset.side; });
+    if (linked) {
+      const lv = levelsFromBoard();
+      for (const side of SIDES) lv[side] = lv[side].map((on, k) => (on ? Number(tiles[side][k].slider.value) / 100 || 1 : 0));
+      levels = lv;
+      applyLevels();
+    }
+  }
+
+  function applyLevels() {
+    audio.setAllLevels(levels);
+    for (const side of SIDES) tiles[side].forEach((t, k) => {
+      const on = levels[side][k] > 0;
+      t.el.classList.toggle('on', on);
+      t.btn.setAttribute('aria-pressed', String(on));
+    });
+    cells.forEach((el, i) => {
+      el.classList.toggle('col-on', levels.chifuyu[i % 8] > 0);
+      el.classList.toggle('row-on', levels.teto[Math.floor(i / 8)] > 0);
+    });
+  }
+
+  function refreshSources() {
+    const st = audio.getState();
+    for (const side of SIDES) tiles[side].forEach((t, k) => {
+      const s = st.sources[side][k];
+      const vocal = st.tracks[side][k].vocal;
+      t.src.textContent = s === 'vocal' ? '人聲檔' : s === 'loop' ? 'Loop 檔' : vocal ? '佔位・程式彈奏' : '程式彈奏';
+      // 有 SynthV 算好的人聲檔時，副標改寫歌手（studio/loops/ 的檔案取代佔位的「あ」）
+      if (s === 'vocal') t.meta.textContent = `${t.lineName} · SynthV ${side === 'chifuyu' ? '花隈千冬' : '重音テト'} ライト版`;
+      t.src.classList.toggle('real', s !== 'pattern');
+    });
+  }
+
+  function setBoard(layout) {
+    board.fill(null);
+    for (const [cell, side] of layout) {
+      const c = cell.charCodeAt(0) - 97, r = Number(cell.slice(1)) - 1;
+      board[r * 8 + c] = side;
+    }
+    linked = true;
+    renderBoard();
+  }
+
+  const OPENING = [['d4', 'teto'], ['e5', 'teto'], ['d5', 'chifuyu'], ['e4', 'chifuyu']];
+  // 中盤：千冬拿下 c d f g 四直行（鋼琴、808 滑音、Rhodes、撥奏），テト拿下第 2 3 6 7 橫列（大鼓、貝斯、軍鼓、吉他）；邊線還沒人佔，所以兩邊主唱都還沒出來
+  const MIDGAME = 'c4 d4 f4 g4 c5 d5 f5 g5 d3 d6 f6'.split(' ').map((x) => [x, 'chifuyu'])
+    .concat('e2 e3 e4 e5 e6 e7 b3 b6 c6 g7'.split(' ').map((x) => [x, 'teto']));
+
+  function preset(name) {
+    if (name === 'opening') return setBoard(OPENING), say('開局：每條線都平手，只剩常駐底層。');
+    if (name === 'midgame') return setBoard(MIDGAME), say('中盤示範：鼓組、貝斯、鍵盤已經進來；邊線還空著，主唱要等佔到邊才出來。');
+    linked = false;
+    const all = (v) => new Array(8).fill(v);
+    if (name === 'all') levels = { chifuyu: all(1), teto: all(1) };
+    if (name === 'chifuyu') levels = { chifuyu: all(1), teto: [0, 1, 1, 0, 0, 1, 0, 0] };
+    if (name === 'teto') levels = { chifuyu: [0, 0, 0, 1, 0, 0, 0, 0], teto: all(1) };
+    if (name === 'random') levels = { chifuyu: all(0).map(() => +(Math.random() < 0.45)), teto: all(0).map(() => +(Math.random() < 0.45)) };
+    applyLevels();
+    say({ all: '16 軌全開：測試最滿的情況會不會糊、會不會爆音。', chifuyu: '千冬優勢：8 條直行全開，テト只剩大鼓、貝斯、軍鼓。', teto: 'テト優勢：8 條橫列全開，千冬只剩 808 滑音。', random: '隨機組合：每按一次換一組，用來確認任何組合都和諧。' }[name]);
+  }
+
+  function say(text) { $('status').textContent = text; }
+
+  // ───── 播放控制 ─────
+  const transport = [...document.querySelectorAll('[data-corner], [data-ending]')];
+  function setPlaying(on) {
+    $('start').disabled = on;
+    $('stop').disabled = !on;
+    transport.forEach((b) => { b.disabled = !on; });
+  }
+
+  $('start').addEventListener('click', async () => {
+    $('start').disabled = true;
+    $('progress').classList.add('show');
+    say('正在解碼取樣…');
+    try {
+      await audio.init((p) => { $('prog').value = p; $('pct').textContent = `${Math.round(p * 100)}%`; });
+      audio.setMasterVolume(Number($('vol').value) / 100);
+      audio.setSwing(Number($('swing').value) / 100);
+      applyLevels();
+      audio.start();
+      run++;
+      setPlaying(true);
+      refreshSources();
+      say('播放中。點格子放棋子，或用上面的按鈕切換局面。');
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(frame);
+    } catch (err) {
+      console.error(err);
+      say(`載入失敗：${err.message}`);
+      $('start').disabled = false;
+    } finally {
+      $('progress').classList.remove('show');
+    }
+  });
+  $('stop').addEventListener('click', () => { run++; audio.stop(); setPlaying(false); say('已停止。'); });
+  $('vol').addEventListener('input', (e) => { $('volOut').textContent = e.target.value; audio.setMasterVolume(e.target.value / 100); });
+  $('swing').addEventListener('input', (e) => { $('swingOut').textContent = `${e.target.value}%`; audio.setSwing(e.target.value / 100); });
+  document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => preset(b.dataset.preset)));
+  $('pick-c').addEventListener('click', () => { pickSide = 'chifuyu'; $('pick-c').setAttribute('aria-pressed', 'true'); $('pick-t').setAttribute('aria-pressed', 'false'); });
+  $('pick-t').addEventListener('click', () => { pickSide = 'teto'; $('pick-t').setAttribute('aria-pressed', 'true'); $('pick-c').setAttribute('aria-pressed', 'false'); });
+  document.querySelectorAll('[data-corner]').forEach((b) => b.addEventListener('click', () => {
+    audio.onCorner(b.dataset.corner);
+    say(`${b.dataset.corner === 'chifuyu' ? '千冬' : 'テト'}佔角：過門排在下一小節。`);
+  }));
+  document.querySelectorAll('[data-ending]').forEach((b) => b.addEventListener('click', async () => {
+    const mine = run;
+    transport.forEach((x) => { x.disabled = true; });
+    say(`${b.textContent}：結局在下一小節開始。`);
+    await audio.playEnding(b.dataset.ending);
+    if (mine !== run) return;
+    setPlaying(false);
+    say(`${b.textContent}的結局播完了。再按「開始」重新播放。`);
+  }));
+
+  // ───── 跟拍、閃燈、頻譜 ─────
+  const dots = [...document.querySelectorAll('.beats i')];
+  audio.onBeat(({ beat }) => {
+    const st = audio.getState();
+    dots.forEach((d, i) => d.classList.toggle('on', i === beat - 1));
+    $('pos').textContent = `${st.loopBar} / ${st.loopBars}`;
+    $('chord').textContent = `和弦 ${st.chord}`;
+  });
+
+  const canvas = $('spectrum');
+  const g2 = canvas.getContext('2d');
+  let freq = null;
+  function frame() {
+    const act = audio.activity();
+    if (act) {
+      for (const side of SIDES) tiles[side].forEach((t, k) => {
+        const dt = act.now - act[side][k];
+        t.led.classList.toggle('hit', dt >= 0 && dt < 0.11);
+      });
+    }
+    const an = audio.getAnalyser();
+    const w = canvas.width, h = canvas.height;
+    g2.clearRect(0, 0, w, h);
+    if (an) {
+      if (!freq || freq.length !== an.frequencyBinCount) freq = new Uint8Array(an.frequencyBinCount);
+      an.getByteFrequencyData(freq);
+      const bars = 96;
+      const sr = audio.context.sampleRate;
+      for (let b = 0; b < bars; b++) {
+        // 對數頻率軸 40 Hz – 16 kHz
+        const f0 = 40 * (400 ** (b / bars)), f1 = 40 * (400 ** ((b + 1) / bars));
+        const i0 = Math.floor(f0 / (sr / 2) * freq.length), i1 = Math.max(i0 + 1, Math.floor(f1 / (sr / 2) * freq.length));
+        let m = 0;
+        for (let i = i0; i < i1 && i < freq.length; i++) m = Math.max(m, freq[i]);
+        const v = m / 255;
+        const x = (b / bars) * w;
+        const grad = b / bars;
+        g2.fillStyle = `rgba(${Math.round(255 * grad + 142 * (1 - grad))}, ${Math.round(107 * grad + 197 * (1 - grad))}, ${Math.round(120 * grad + 232 * (1 - grad))}, ${0.25 + v * 0.75})`;
+        g2.fillRect(x + 1, h - v * h, w / bars - 2, v * h);
+      }
+    }
+    if (audio.getState().playing) raf = requestAnimationFrame(frame);
+    else g2.clearRect(0, 0, w, h);
+  }
+
+  setBoard(OPENING);
+  refreshSources();
+})();
+</script>
+</body>
+</html>

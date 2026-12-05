@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>千冬 vs テト — Othello Mix</title>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1 class="logo">
+        <!-- 2×2 的小 pad：黑白棋開局的四顆子 -->
+        <span class="logo-mark" aria-hidden="true"><i class="c"></i><i class="t"></i><i class="t"></i><i class="c"></i></span>
+        <span class="logo-text">
+          <span class="logo-names"><span class="t-chifuyu">千冬</span><span class="x">×</span><span class="t-teto">テト</span></span>
+          <span class="logo-sub">OTHELLO MIX</span>
+        </span>
+      </h1>
+      <div class="status" id="status" aria-live="polite"><span class="status-tag" aria-hidden="true">TURN</span><span id="status-text">選擇角色開始遊戲</span></div>
+      <button id="btn-new" class="btn btn-new" type="button"><span aria-hidden="true">↻</span> 新遊戲</button>
+    </header>
+
+    <main class="stage">
+      <section class="deck" id="deck" aria-label="DJ pad 棋盤：方向鍵移動、Enter 落子"></section>
+      <!-- 比數條：藍紅兩色照棋子比例分，兩人的小頭像在分界處 -->
+      <div class="scorebar" aria-label="棋子數">
+        <span class="sb-icon chifuyu" id="icon-chifuyu">千</span>
+        <span class="sb-num chifuyu" id="count-chifuyu">2</span>
+        <!-- 64 格 LED 電平表：一格一顆棋子，藍從左邊亮、紅從右邊亮，中間暗的是還沒下的格子 -->
+        <div class="sb-track">
+          <i class="sb-fill chifuyu" id="sb-fill-chifuyu"></i>
+          <i class="sb-fill teto" id="sb-fill-teto"></i>
+        </div>
+        <span class="sb-num teto" id="count-teto">2</span>
+        <span class="sb-icon teto" id="icon-teto">テ</span>
+        <!-- 彩蛋：主題曲按鈕。外圈 5 顆 LED 是「現在開了幾軌」，同時開滿 5 軌就解鎖到這局結束 -->
+        <button class="theme-btn" id="theme-btn" type="button" data-state="hidden" disabled>
+          <svg class="tb-ring" id="theme-ring" viewBox="0 0 60 60" aria-hidden="true"></svg>
+          <span class="tb-face" aria-hidden="true"><span class="tb-icon">♪</span><span class="tb-count" id="theme-count"></span></span>
+          <span class="tb-tip" id="theme-tip" aria-hidden="true">主題曲解鎖！</span>
+        </button>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- 開始畫面 -->
+  <div class="overlay" id="setup">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+      <p class="kicker" aria-hidden="true">SELECT YOUR SIDE</p>
+      <h2 id="setup-title">選擇你的角色</h2>
+      <div class="pick">
+        <button class="pick-card chifuyu selected" type="button" data-side="chifuyu" aria-pressed="true">
+          <div class="vinyl small" aria-hidden="true"><div class="vinyl-label">千</div></div>
+          <div class="name">花隈千冬</div>
+          <div class="desc">直行 · 明亮清透</div>
+        </button>
+        <button class="pick-card teto" type="button" data-side="teto" aria-pressed="false">
+          <div class="vinyl small" aria-hidden="true"><div class="vinyl-label">テ</div></div>
+          <div class="name">重音テト</div>
+          <div class="desc">橫列 · 低音 groove</div>
+        </button>
+      </div>
+      <div class="order">
+        <label><input type="radio" name="order" value="first" checked> 我先手</label>
+        <label><input type="radio" name="order" value="second"> AI 先手</label>
+      </div>
+      <div class="volume" role="group" aria-label="音量">
+        <label class="vol-row" for="vol-master"><span>主音量</span><input type="range" id="vol-master" min="0" max="100" step="1" value="92"><output id="vol-master-out" for="vol-master">92</output></label>
+        <label class="vol-row" for="vol-sfx"><span>落子音效</span><input type="range" id="vol-sfx" min="0" max="100" step="1" value="75"><output id="vol-sfx-out" for="vol-sfx">75</output></label>
+      </div>
+      <button id="btn-start" class="btn primary" type="button">開始對戰</button>
+      <p class="credits">音樂取樣：Naked Drums（Wilkinson Audio／kinwie，CC BY 4.0）、jRhodes3d（Jeff Learman，CC BY 4.0）、Wurlitzer EP200（Greg Sullivan，CC BY 3.0）、Karoryfer Samples 與 Versilian Studios（CC0），皆經裁切轉檔。<br>人聲：Synthesizer V AI 花隈千冬 ライト版を使用／Synthesizer V AI 重音テト ライト版を使用（旋律與歌詞為原創）。<br>立繪：AI 生成（Codex）。角色：重音テト（線／小山乃舞世／TWINDRILL）、花隈千冬（TOKYO6 ENTERTAINMENT），版權屬各權利方。</p>
+    </div>
+  </div>
+
+  <!-- 結束畫面 -->
+  <div class="overlay hidden result-overlay" id="result">
+    <div class="dialog result" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <p class="result-kicker" id="result-kicker" aria-hidden="true"></p>
+      <h2 id="result-title"></h2>
+      <p id="result-score" class="result-score"></p>
+      <p id="result-ai" class="result-ai"></p>
+      <div class="actions">
+        <button id="btn-again" class="btn primary" type="button">再來一局</button>
+        <button id="btn-change" class="btn" type="button">換角色</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 音樂引擎（classic script，掛在 window.StudioAudio；打包時由 scripts/offline.mjs 內嵌）-->
+  <script src="studio/samples-data.js"></script>
+  <script src="studio/song.js"></script>
+  <script src="studio/engine.js"></script>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
