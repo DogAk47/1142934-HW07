@@ -1,0 +1,41 @@
+# 把打包好的單檔 1142934-HW07.html 當成 GitHub Pages 首頁。
+# 每次 push 到 main 自動更新；不在雲端重新打包，網頁和 repo 裡的單檔完全一樣。
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['1142934-HW07.html', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: 1142934-HW07.html
+          sparse-checkout-cone-mode: false
+      - name: Stage site
+        run: |
+          mkdir _site
+          cp 1142934-HW07.html _site/index.html
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
