@@ -13,3 +13,7 @@ tools/music-research/.cache/
 # 本機還原點和試聽草稿（可重新產生，不上傳）
 backups/
 studio/drafts/
+
+# 官方參考圖（版權屬權利方）：只留在本機給生圖對照，不上傳
+assets/characters/ref/*
+!assets/characters/ref/README.md
