@@ -8,6 +8,10 @@
  * 哪一軌在響（那條線由該角色佔多數），那一條就跟著那一軌實際的音符跳（hit）；沒接音樂時跟拍子跳（beat）。
  * 整體音量（setEnergy）讓 LED 牆跟著音樂呼吸。
  * 搖頭燈左 3 顆藍、右 3 顆紅，平常在兩側和舞台後方慢慢掃；遊戲結束時全部轉向勝方。
+ * 佔角時（focus）搖頭燈全部甩向那一格、換成佔角方的顏色，LED 牆打出 CORNER（flashWall）。
+ * 主題曲彩蛋期間（setTheme）台座上的四台雷射照段落打出扇形光束，副歌全開；搖頭燈也跟著變亮、掃快一點（themeLevel）。
+ * 下棋的鏡頭拍不到燈架，所以 LED 牆前的台座上另外有一排落地搖頭燈（floorHeads），光束往上打，平常淡、主題曲全開。
+ * 貼地的薄霧在 haze3d.js（board3d 建立），用這裡的 spots（燈打在地上的位置）照亮。
  */
 import * as THREE from 'three';
 
@@ -17,7 +21,8 @@ const FLOOR_Y = -0.75;
 const WALL = { z: -9.4, w: 24, h: 9, y0: -0.1 };
 const WING = { w: 8.5, angle: 0.62 };
 // 燈架
-const TRUSS = { y: 10.6, z: -6.6, half: 19, size: 0.55 };
+// y：2026-12-06 從 10.6 降到 9.9，16:9 的遠景要框住整條燈架，太高的話鏡頭得退很遠、角色變小
+const TRUSS = { y: 9.9, z: -6.6, half: 19, size: 0.55 };
 const HEAD_X = [-13.5, -9, -4.5, 4.5, 9, 13.5];
 
 // ---------------------------------------------------------------- 貼圖
@@ -87,6 +92,20 @@ function createWallText() {
       if (frame) lyrics(frame.items); else names();
       t.needsUpdate = true;
     },
+    /** 大字橫幅（佔角時的 CORNER）：side 的顏色，k 亮度 */
+    banner(text, side, k = 1) {
+      g.fillStyle = '#000';
+      g.fillRect(0, 0, W, H);
+      g.textBaseline = 'alphabetic';
+      g.textAlign = 'center';
+      g.fillStyle = ink(side, k);
+      g.font = font(84, 900);
+      g.save();
+      g.letterSpacing = '14px';
+      g.fillText(text, W / 2 + 7, 356);
+      g.restore();
+      t.needsUpdate = true;
+    },
   };
 }
 
@@ -131,6 +150,9 @@ const wallShader = {
     uniform sampler2D uText;  // 主螢幕下緣的名字或歌詞（r 千冬、g テト、b 兩人）
     uniform vec2 uName;       // 千冬、テト名字的亮度（跟著各自的音樂）
     uniform float uTextGain;  // 歌詞比名字亮一點
+    uniform float uTextWhite; // 字混多少白色（CORNER 橫幅要飽和一點，不要被洗白）
+    uniform float uBarBot;    // 光柱從牆的哪裡長到哪裡（uv.y）：跟著鏡頭看得到的範圍變（見 update）
+    uniform float uBarTop;
     varying vec2 vUv;
 
     void main() {
@@ -152,11 +174,12 @@ const wallShader = {
         vec3 txt = texture2D(uText, uv).rgb * uTextGain;
         float gBoth = max(uName.x, uName.y);
         vec3 cBoth = mix(uColA, uColB, smoothstep(0.3, 0.7, uv.x));
-        col += mix(uColA, vec3(1.0), 0.2 + 0.25 * uName.x) * txt.r * (0.3 + 1.0 * uName.x);
-        col += mix(uColB, vec3(1.0), 0.2 + 0.25 * uName.y) * txt.g * (0.3 + 1.0 * uName.y);
-        col += mix(cBoth, vec3(1.0), 0.2 + 0.25 * gBoth) * txt.b * (0.3 + 1.0 * gBoth);
-        // 光柱在名字上面
-        float yy = (uv.y - 0.27) / 0.71;
+        col += mix(uColA, vec3(1.0), (0.2 + 0.25 * uName.x) * uTextWhite) * txt.r * (0.3 + 1.0 * uName.x);
+        col += mix(uColB, vec3(1.0), (0.2 + 0.25 * uName.y) * uTextWhite) * txt.g * (0.3 + 1.0 * uName.y);
+        col += mix(cBoth, vec3(1.0), (0.2 + 0.25 * gBoth) * uTextWhite) * txt.b * (0.3 + 1.0 * gBoth);
+        // 光柱：遠景在名字上面；對局的俯角只看得到牆的下面一段，光柱就往下塞進那一段、疊在名字後面
+        float span = uBarTop - uBarBot;
+        float yy = (uv.y - uBarBot) / span;
         float local = right < 0.5 ? (uv.x - 0.03) / 0.45 : (uv.x - 0.52) / 0.45;
         if (local > 0.0 && local < 1.0 && yy > -0.02 && yy < 1.0) {
           float slot = floor(local * 8.0);
@@ -168,10 +191,25 @@ const wallShader = {
           vec3 c = right > 0.5 ? uColB : uColA;
           float on = step(yy, h) * step(0.0, yy);
           float grad = 0.25 + 0.75 * pow(clamp(yy / max(h, 0.001), 0.0, 1.0), 2.0);
-          col += c * bar * on * grad * 1.1;
-          // 頂端亮線與掉落的峰值
-          col += mix(c, vec3(1.0), 0.45) * bar * (1.0 - smoothstep(0.0, 0.03, abs(yy - h))) * step(0.02, h) * 0.6;
-          col += mix(c, vec3(1.0), 0.3) * bar * (1.0 - smoothstep(0.0, 0.012, abs(yy - p))) * step(h + 0.03, p) * 0.9;
+          // 字的周圍把光柱壓暗，疊在一起時字才讀得出來（像字外面描一圈黑邊）
+          float knock = 1.0;
+          if (uv.y < 0.3) {
+            vec2 px = 1.8 / uRes;
+            float halo = 0.0;
+            for (int k = 0; k < 8; k++) {
+              float a = float(k) * 0.7853982;
+              vec3 s = texture2D(uText, uv + vec2(cos(a), sin(a)) * px).rgb;
+              halo = max(halo, max(s.r, max(s.g, s.b)));
+            }
+            vec3 s0 = texture2D(uText, uv).rgb;
+            halo = max(halo, max(s0.r, max(s0.g, s0.b)));
+            knock = 1.0 - 0.9 * smoothstep(0.02, 0.12, halo); // 還沒唱到的暗字（0.16）也要整圈壓暗
+          }
+          float lit = bar * knock;
+          col += c * lit * on * grad * 1.1;
+          // 頂端亮線與掉落的峰值（粗細用牆的高度算，光柱範圍變矮也一樣粗）
+          col += mix(c, vec3(1.0), 0.45) * lit * (1.0 - smoothstep(0.0, 0.021, abs(yy - h) * span)) * step(0.02, h) * 0.6;
+          col += mix(c, vec3(1.0), 0.3) * lit * (1.0 - smoothstep(0.0, 0.0085, abs(yy - p) * span)) * step(h + 0.03, p) * 0.9;
         }
       }
 
@@ -203,6 +241,7 @@ const beamShader = {
     uniform vec3 uColor;
     uniform float uOpacity;
     uniform float uTime;
+    uniform float uFloor;
     varying vec2 vUv;
     varying vec3 vN;
     varying vec3 vV;
@@ -221,8 +260,36 @@ const beamShader = {
       float facing = abs(dot(normalize(vN + 1e-6), normalize(vV + 1e-6)));
       float edge = pow(clamp(facing, 0.0, 1.0), 2.2);                    // 中心濃、邊緣淡
       float along = mix(0.05, 1.0, pow(clamp(vUv.y, 0.0, 1.0), 1.6));    // 靠燈頭亮，往下淡
-      float haze = 0.65 + 0.35 * noise(vW * 1.3 + vec3(0.0, uTime * 0.25, uTime * 0.1)); // 煙霧裡的灰塵
-      gl_FragColor = vec4(uColor * edge * along * haze * uOpacity, 1.0);
+      // 煙霧：大塊的雲（慢慢翻）＋細的灰塵；光束裡順著方向的一絲一絲條紋
+      float n = noise(vW * 0.8 + vec3(0.0, uTime * 0.22, uTime * 0.08));
+      float haze = 0.42 + 0.5 * n + 0.22 * noise(vW * 2.7 - vec3(uTime * 0.12, 0.0, 0.0));
+      float streak = 0.78 + 0.22 * sin(vUv.x * 43.98 + n * 5.0);          // 7 條（2π × 7），繞一圈接得起來
+      // 打進地上那層薄霧（haze3d.js）的那一段比較亮
+      float ground = 1.0 + 0.9 * exp(-max(vW.y - uFloor, 0.0) * 0.9);
+      gl_FragColor = vec4(uColor * edge * along * haze * streak * ground * uOpacity, 1.0);
+    }`,
+};
+
+/** 雷射：細長圓柱，正對鏡頭的中心最亮，靠發射器亮、往遠處淡，煙霧裡一段一段閃 */
+const laserShader = {
+  vertexShader: beamShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uColor;
+    uniform float uOpacity;
+    uniform float uTime;
+    varying vec2 vUv;
+    varying vec3 vN;
+    varying vec3 vV;
+    varying vec3 vW;
+    void main() {
+      float facing = abs(dot(normalize(vN + 1e-6), normalize(vV + 1e-6)));
+      float core = pow(clamp(facing, 0.0, 1.0), 1.4);
+      float y = clamp(vUv.y, 0.0, 1.0);
+      float along = 0.18 + 0.82 * exp(-y * 2.4);
+      float tip = 1.0 - smoothstep(0.75, 1.0, y);
+      float haze = 0.72 + 0.28 * sin(vW.y * 2.3 - uTime * 5.0 + vW.x * 0.7);
+      vec3 c = mix(uColor, vec3(1.0), 0.4 * core * core) * core * along * tip * haze * uOpacity;
+      gl_FragColor = vec4(c, 1.0);
     }`,
 };
 
@@ -273,7 +340,14 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
   const textTex = keep(wallText.texture);
   const nameGlow = new THREE.Vector2(0, 0);
   const textGain = { value: 1 };
-  let lyricKey = null; // 目前牆上的歌詞（null = 名字）
+  const textWhite = { value: 1 };
+  const barBot = { value: 0.27 };
+  const barTop = { value: 0.98 };
+  // 牆上的字：歌詞（主題曲）優先，其次是佔角的 CORNER 橫幅，平常是名字。wallKey 沒變就不重畫
+  let wallLyrics = null;
+  let wallFlash = null; // { side, start, until }
+  let wallKey = null;
+  let lastClock = 0;
 
   function wallMaterial({ bars, tint, res }) {
     return keep(new THREE.ShaderMaterial({
@@ -290,6 +364,9 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
         uText: { value: textTex },
         uName: { value: nameGlow },
         uTextGain: textGain,
+        uTextWhite: textWhite,
+        uBarBot: barBot,
+        uBarTop: barTop,
       },
       vertexShader: wallShader.vertexShader,
       fragmentShader: wallShader.fragmentShader,
@@ -444,7 +521,7 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
     lens.position.z = 0.32;
     head.add(lens);
     const beamMat = keep(new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: colors[side].clone() }, uOpacity: { value: 0.2 }, uTime: { value: 0 } },
+      uniforms: { uColor: { value: colors[side].clone() }, uOpacity: { value: 0.2 }, uTime: { value: 0 }, uFloor: { value: FLOOR_Y } },
       vertexShader: beamShader.vertexShader,
       fragmentShader: beamShader.fragmentShader,
       transparent: true,
@@ -473,9 +550,11 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
     return {
       side, root, yoke, head, lensMat, beam, beamMat, spot, spotMat,
       phase: i * 1.37, target: new THREE.Vector3(cx + dx * 0.7, FLOOR_Y, -3), beat: 0,
+      aim: null, // 實際對準的點：往目標平滑轉過去（佔角時要從巡邏位置甩到棋盤角落）
       color: colors[side].clone(),
     };
   });
+  let focus = null; // 佔角：全部搖頭燈打向那一格 { x, y, z, side, start }
 
   // 每顆燈平常掃的區域：外側兩顆掃兩側地板（角色那一帶），其餘掃控制器後方
   function patrol(h, i, t) {
@@ -491,7 +570,7 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
   const follows = !theme.follow ? [] : ['chifuyu', 'teto'].map((side) => {
     const col = new THREE.Color(theme.follow.color);
     const mat = keep(new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: col.clone() }, uOpacity: { value: 0 }, uTime: { value: 0 } },
+      uniforms: { uColor: { value: col.clone() }, uOpacity: { value: 0 }, uTime: { value: 0 }, uFloor: { value: FLOOR_Y } },
       vertexShader: beamShader.vertexShader,
       fragmentShader: beamShader.fragmentShader,
       transparent: true,
@@ -534,13 +613,201 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
   })));
   scene.add(dust);
 
+  // ---------------------------------------------------------------- 主題曲的雷射
+  // 四台發射器放在 LED 牆台座上、歌詞兩側（不擋字），往上偏向觀眾打出扇形光束。
+  // 下棋的鏡頭往下看 42°，光束要比這更陡（往鏡頭傾斜 < 48°）在畫面上才會往上散開、不會蓋住棋盤。
+  // 鋪陳時內側兩台先亮；前奏內側掃；主歌全部；副歌全開（每台 7 條、掃得最快、左右對剪）。鼓點讓光閃一下。
+  const LASER_X = [-10.5, -6.3, 6.3, 10.5];
+  const LASER_BEAMS = 7;
+  const LASER_LEN = 46;
+  const laserGeo = keep(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true));
+  laserGeo.translate(0, 0.5, 0); // 底部在原點、往 +y 延伸
+  const laserBox = keep(new THREE.BoxGeometry(0.7, 0.3, 0.5));
+  const lasers = LASER_X.map((dx) => {
+    const side = dx < 0 ? 'chifuyu' : 'teto';
+    const root = new THREE.Group();
+    root.position.set(cx + dx, FLOOR_Y + 0.65 + 0.18, WALL.z + 2.5);
+    const box = new THREE.Mesh(laserBox, blackBox);
+    box.position.y = -0.1;
+    root.add(box);
+    const mat = keep(new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: colors[side].clone().multiplyScalar(2.2) }, uOpacity: { value: 0 }, uTime: { value: 0 } },
+      vertexShader: laserShader.vertexShader,
+      fragmentShader: laserShader.fragmentShader,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    }));
+    const fan = new THREE.Group();
+    root.add(fan);
+    const beams = [];
+    for (let j = 0; j < LASER_BEAMS; j++) {
+      const b = new THREE.Mesh(laserGeo, mat);
+      b.renderOrder = 3;
+      b.frustumCulled = false;
+      fan.add(b);
+      beams.push(b);
+    }
+    const dotMat = keep(new THREE.SpriteMaterial({ map: glowMap, color: colors[side].clone().multiplyScalar(2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    const dot = new THREE.Sprite(dotMat);
+    dot.scale.setScalar(1.1);
+    root.add(dot);
+    root.visible = false;
+    scene.add(root);
+    return { side, dx, outer: Math.abs(dx) > 8, root, fan, beams, mat, dotMat, level: 0, flash: 0, color: colors[side].clone() };
+  });
+  // ---------------------------------------------------------------- 台座上的落地搖頭燈
+  // 下棋的鏡頭只拍得到 LED 牆下半部（燈架和吊著的搖頭燈都在畫面外，鏡頭再怎麼調都框不進來），
+  // 所以在台座上（拍得到的那一條）放一排落地燈，光束往上打穿牆前的煙霧，燈源看得到、棋盤大小不變。
+  // 平常淡淡地慢慢掃；主題曲時跟雷射一起全開、掃得快、鼓點閃。往鏡頭倒的角度要小於 48°（理由同雷射），光束才不會蓋到棋盤。
+  // x 跟雷射（±6.3、±10.5）錯開；±8.4 在下棋鏡頭裡被角色擋住，光束會從角色頭頂後面冒出來。
+  // 內側兩盞要在 LED 牆下緣的名字（約 cx −4.5 ～ +4.1）外面：結局的低角度鏡頭裡，燈具會擋在名字前面。
+  const FLOOR_X = [-12.6, -8.4, -5.2, 5.2, 8.4, 12.6];
+  const FLOOR_LEN = 26;
+  const floorHeads = FLOOR_X.map((dx, i) => {
+    const side = dx < 0 ? 'chifuyu' : 'teto';
+    const root = new THREE.Group();
+    root.position.set(cx + dx, FLOOR_Y + 0.65, WALL.z + 1.75);
+    const base = new THREE.Mesh(baseGeo, blackBox);
+    base.position.y = 0.12;
+    root.add(base);
+    const yoke = new THREE.Group();
+    yoke.position.y = 0.24;
+    for (const ax of [-0.33, 0.33]) {
+      const arm = new THREE.Mesh(armGeo, blackBox);
+      arm.position.set(ax, 0.3, 0);
+      yoke.add(arm);
+    }
+    const head = new THREE.Group();
+    head.position.y = 0.5;
+    head.add(new THREE.Mesh(headBodyGeo, blackBox));
+    const lensMat = keep(new THREE.MeshBasicMaterial({ color: colors[side].clone() }));
+    const lens = new THREE.Mesh(lensGeo, lensMat);
+    lens.position.z = 0.32;
+    head.add(lens);
+    yoke.add(head);
+    root.add(yoke);
+    scene.add(root);
+    const beamMat = keep(new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: colors[side].clone() }, uOpacity: { value: 0 }, uTime: { value: 0 }, uFloor: { value: FLOOR_Y } },
+      vertexShader: beamShader.vertexShader,
+      fragmentShader: beamShader.fragmentShader,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }));
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.renderOrder = 3;
+    beam.frustumCulled = false;
+    scene.add(beam);
+    return { side, dx, root, yoke, head, lens, lensMat, beam, beamMat, phase: i * 0.9, beat: 0, color: colors[side].clone() };
+  });
+  const floorDir = new THREE.Vector3();
+  const floorEnd = new THREE.Vector3();
+
+  let themeIn = null; // 主題曲狀態（board 每格傳進來的 themeState()）
+
+  /** 主題曲現在在哪一段：off | build（鋪陳）| intro | verse | chorus | outro；pos 是第幾格（16 分音符） */
+  function themeSection() {
+    const th = themeIn;
+    if (th && th.phase === 'build') return { sec: 'build', pos: -th.startsIn / (th.barSec / 16), th };
+    if (th && th.phase === 'playing') {
+      const pos = th.pos;
+      return { sec: pos < 64 ? 'intro' : pos < 192 ? 'verse' : pos < 320 ? 'chorus' : 'outro', pos, th };
+    }
+    return { sec: 'off', pos: 0, th };
+  }
+
+  function updateLasers(dt, clock) {
+    const { sec, pos, th } = themeSection();
+    const BEAMS = { off: 0, build: 1, intro: 3, verse: 5, chorus: 7, outro: 5 };
+    const SPREAD = { off: 0, build: 0.02, intro: 0.16, verse: 0.24, chorus: 0.3, outro: 0.2 };
+    const tau = Math.PI * 2;
+    for (const L of lasers) {
+      const sgn = L.side === 'chifuyu' ? -1 : 1;
+      let goal = 0;
+      if (sec === 'build') goal = L.outer ? 0 : 0.35 + 0.45 * Math.min(1, Math.max(0, 1 - th.startsIn / (th.barSec * 2)));
+      else if (sec === 'intro') goal = L.outer ? 0 : 0.8;
+      else if (sec === 'verse') goal = L.outer ? 0.75 : 0.9;
+      else if (sec === 'chorus') goal = 1;
+      else if (sec === 'outro') goal = 1 - Math.min(1, Math.max(0, (pos - 352) / 32));
+      L.level += (goal - L.level) * (1 - Math.exp(-dt * (goal > L.level ? 5 : 2.5)));
+      L.root.visible = L.level > 0.01;
+      if (!L.root.visible) continue;
+      // 左右兩邊對稱掃（對剪），外側和內側錯開
+      const ph = (sgn > 0 ? Math.PI : 0) + (L.outer ? Math.PI / 2 : 0);
+      let sweep = 0, tilt = 0.2;
+      if (!reducedMotion) {
+        if (sec === 'intro') sweep = 0.2 * Math.sin(tau * pos / 64 + ph);
+        else if (sec === 'verse') sweep = 0.32 * Math.sin(tau * pos / 32 + ph);
+        else if (sec === 'chorus') { sweep = 0.36 * Math.sin(tau * pos / 16 + ph); tilt = 0.2 + 0.1 * Math.sin(tau * pos / 8 + ph); }
+        else if (sec === 'outro') sweep = 0.22 * Math.sin(tau * pos / 48 + ph);
+      }
+      // 外側的發射器整體往外偏一點，扇形才鋪得開
+      L.root.rotation.set(tilt, 0, -sgn * (L.outer ? 0.22 : 0.06) + sweep);
+      const n = BEAMS[sec], spread = SPREAD[sec];
+      const len = LASER_LEN * Math.min(1, L.level * 1.6);
+      L.beams.forEach((b, j) => {
+        const k = j - (LASER_BEAMS - 1) / 2;
+        b.visible = Math.abs(k) <= (n - 1) / 2;
+        b.rotation.z = (LASER_BEAMS > 1 ? k / ((LASER_BEAMS - 1) / 2) : 0) * spread;
+        b.scale.set(0.035, len, 0.035);
+      });
+      // 副歌：每兩拍換一次色（自己的顏色 ↔ 偏白），鼓點閃
+      const chorusFlip = sec === 'chorus' && !reducedMotion && Math.floor(pos / 8) % 2 === 1;
+      L.color.copy(colors[L.side]);
+      if (chorusFlip) L.color.lerp(WHITE, 0.45);
+      L.mat.uniforms.uColor.value.copy(L.color).multiplyScalar(2.2);
+      L.mat.uniforms.uOpacity.value = L.level * (0.55 + 0.45 * L.flash);
+      L.mat.uniforms.uTime.value = clock;
+      L.dotMat.opacity = Math.min(1, L.level * (0.7 + 0.5 * L.flash));
+      L.flash *= Math.exp(-dt * 7);
+    }
+  }
+
   // ---------------------------------------------------------------- 動畫
   const tmpV = new THREE.Vector3();
+  const rayV = new THREE.Vector3();
   const tmpC = new THREE.Color();
   const WHITE = new THREE.Color(1, 1, 1);
   let ending; // undefined = 遊戲中；'chifuyu' | 'teto' | null(平手) = 結束
+  let themeLevel = 0; // 主題曲讓搖頭燈和煙霧變亮多少（0–1，慢慢跟）
+  let patrolT = 0;    // 搖頭燈巡邏用的時間（主題曲時走得快一點，用累加的才不會跳）
+  // 燈打在地上的位置（6 盞吊著的搖頭燈 + 2 盞追蹤燈 + 6 盞落地燈的腳下），給煙霧照亮用
+  const spots = Array.from({ length: 14 }, () => ({ pos: new THREE.Vector3(), color: new THREE.Color(), k: 0 }));
 
-  function update(dt, clock, { activeSide, idle }) {
+  /** 牆上的字該顯示什麼：歌詞 > CORNER 橫幅 > 名字。內容沒變就不重畫 canvas */
+  function refreshWall(clock) {
+    if (wallFlash && clock >= wallFlash.until) wallFlash = null;
+    let key;
+    if (wallLyrics) key = 'L' + wallLyrics.key;
+    else if (wallFlash) {
+      // 前 0.6 秒閃三下，之後常亮
+      const e = clock - wallFlash.start;
+      const on = reducedMotion || e > 0.6 || Math.floor(e * 10) % 2 === 0;
+      key = `C${wallFlash.side}${on ? 1 : 0}`;
+    } else key = 'N';
+    if (key === wallKey) return;
+    wallKey = key;
+    textWhite.value = key[0] === 'C' ? 0.15 : 1;
+    if (key[0] === 'L') { wallText.draw(wallLyrics); textGain.value = 1.35; }
+    else if (key[0] === 'C') { wallText.banner('CORNER', wallFlash.side, key.endsWith('1') ? 1 : 0.25); textGain.value = 2.0; }
+    else { wallText.draw(null); textGain.value = 1; }
+  }
+
+  function update(dt, clock, { activeSide, idle, camera }) {
+    lastClock = clock;
+    refreshWall(clock);
+    // 光柱的範圍跟著鏡頭：畫面上緣（正中間）往牆上打一條線，看牆在畫面裡露出多高，光柱就排在那一段裡。
+    // 遠景整面牆都看得到 → 光柱在名字上面（0.27–0.98）；對局的俯角只看得到牆的下面四成 → 光柱從牆底長起、疊在名字後面
+    if (camera) {
+      camera.updateMatrixWorld();
+      rayV.set(0, 1, 0.5).unproject(camera).sub(camera.position);
+      const t = rayV.z < -1e-4 ? (WALL.z - camera.position.z) / rayV.z : Infinity;
+      const yTop = Number.isFinite(t) ? camera.position.y + rayV.y * t : WALL.y0 + WALL.h;
+      const goal = Math.min(0.98, Math.max(0.34, (yTop - WALL.y0) / WALL.h - 0.035));
+      barTop.value += (goal - barTop.value) * (1 - Math.exp(-dt * 4));
+      barBot.value = Math.min(0.27, Math.max(0.03, barTop.value - 0.71)); // 0.03：從小字（CHIFUYU）下面長出來，不要剛好壓在字上
+    }
     // LED 光柱
     for (let i = 0; i < 16; i++) {
       const side = i < 8 ? 'chifuyu' : 'teto';
@@ -559,6 +826,7 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
       let e = 0;
       for (let k = 0; k < 8; k++) if (isPlaying(side, k)) e = Math.max(e, 0.35 + 0.65 * energy[j * 8 + k]);
       if (ending !== undefined) e = ending === side ? 1 : ending === null ? 0.6 : 0.12;
+      else if (wallFlash && !wallLyrics) e = wallFlash.side === side ? 1 : 0;
       else if (idle) e = 0.45 + 0.15 * Math.sin(clock * 1.3 + j * 3.1);
       const cur = j ? nameGlow.y : nameGlow.x;
       const next = cur + (e - cur) * (1 - Math.exp(-dt * (e > cur ? 18 : 5)));
@@ -573,43 +841,102 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
     else if (activeSide) tmpC.copy(colors[activeSide]).multiplyScalar(0.55);
     stripMat.color.lerp(tmpC, 1 - Math.exp(-dt * 4));
 
-    // 搖頭燈
+    // 搖頭燈：平常淡淡的；主題曲時跟雷射一起全開、掃得快一點（副歌最亮）
+    const { sec, pos } = themeSection();
+    const themeGoal = { off: 0, build: 0.35, intro: 0.6, verse: 0.8, chorus: 1, outro: 1 - Math.min(1, Math.max(0, (pos - 352) / 32)) }[sec];
+    themeLevel += (themeGoal - themeLevel) * (1 - Math.exp(-dt * (themeGoal > themeLevel ? 3 : 1.5)));
+    patrolT += (reducedMotion ? 0 : dt) * (1 + 0.9 * themeLevel);
+    const focused = !ending && focus;
     heads.forEach((h, i) => {
-      let tx, tz;
+      let tx, ty = FLOOR_Y, tz;
       if (ending) {
         // 結束：全部轉向勝方，繞著他畫小圈
         const p = characterPos(ending);
         const a = clock * 1.6 + h.phase;
         tx = p.x + Math.cos(a) * 1.2;
         tz = p.z + Math.sin(a) * 0.9;
+      } else if (focused) {
+        // 佔角：全部打向那一格，在格子上輕輕晃
+        const a = (reducedMotion ? 0 : clock * 2.2) + h.phase;
+        tx = focus.x + Math.cos(a) * 0.22;
+        ty = focus.y;
+        tz = focus.z + Math.sin(a) * 0.18;
       } else {
-        [tx, tz] = patrol(h, i, reducedMotion ? 0 : clock);
+        [tx, tz] = patrol(h, i, patrolT);
       }
-      h.target.set(tx, FLOOR_Y, tz);
+      h.target.set(tx, ty, tz);
+      if (!h.aim) h.aim = h.target.clone();
+      // 轉向：佔角時甩得快，平常慢慢跟
+      h.aim.lerp(h.target, 1 - Math.exp(-dt * (focused ? 10 : 4)));
       h.root.getWorldPosition(tmpV);
-      h.yoke.rotation.y = Math.atan2(tx - tmpV.x, tz - tmpV.z);
-      h.head.lookAt(h.target);
+      h.yoke.rotation.y = Math.atan2(h.aim.x - tmpV.x, h.aim.z - tmpV.z);
+      h.head.lookAt(h.aim);
       h.head.getWorldPosition(tmpV);
-      const len = tmpV.distanceTo(h.target);
-      const r = 0.18 + len * 0.085;
+      const len = tmpV.distanceTo(h.aim);
+      // 光束細一點才像一道光柱（太粗會變成一片糊糊的色帶）；地上的光斑維持原本的大小
+      const r = 0.12 + len * (focused ? 0.045 : 0.058);
+      const rSpot = 0.18 + len * (focused ? 0.05 : 0.085);
       h.beam.scale.set(r, r, len);
 
-      // 顏色：結束時換成勝方的顏色
-      const goalColor = ending ? colors[ending] : colors[h.side];
-      h.color.lerp(goalColor, 1 - Math.exp(-dt * 3));
+      // 顏色：結束時換成勝方的顏色；佔角時換成佔角那方的顏色
+      const goalColor = ending ? colors[ending] : focused ? colors[focus.side] : colors[h.side];
+      h.color.lerp(goalColor, 1 - Math.exp(-dt * (focused ? 8 : 3)));
       h.beamMat.uniforms.uColor.value.copy(h.color);
       h.spotMat.color.copy(h.color);
       tmpC.copy(h.color).lerp(WHITE, 0.35 + h.beat * 0.3).multiplyScalar(1.6 + h.beat);
       h.lensMat.color.copy(tmpC);
 
-      const on = ending ? 1.25 : h.side === activeSide ? 1.15 : 0.85;
-      h.beamMat.uniforms.uOpacity.value = (0.21 + h.beat * 0.1) * on * theme.beam;
+      const on = (ending ? 1.25 : focused ? 1.5 : h.side === activeSide ? 1.15 : 0.85) * (1 + 1.4 * themeLevel);
+      h.beamMat.uniforms.uOpacity.value = (0.26 + h.beat * (0.1 + 0.14 * themeLevel)) * on * theme.beam;
       h.beamMat.uniforms.uTime.value = clock;
-      h.spot.position.set(tx, FLOOR_Y + 0.012, tz);
-      h.spot.scale.setScalar(r * 2.6);
-      h.spotMat.opacity = (0.22 + h.beat * 0.12) * on * theme.beam;
+      h.spot.position.set(h.aim.x, h.aim.y + 0.012, h.aim.z);
+      h.spot.scale.setScalar(rSpot * 2.6);
+      // 六盞疊在同一格會太亮，打在棋盤上時光斑淡一點
+      h.spotMat.opacity = Math.min(1, (0.22 + h.beat * 0.12) * on * theme.beam * (h.aim.y > FLOOR_Y + 0.3 ? 0.35 : 1));
+      // 煙霧被這盞燈照亮的位置和亮度（打在棋盤上時不算，免得棋盤旁邊的霧亮起來）
+      const sp = spots[i];
+      sp.pos.copy(h.aim);
+      sp.color.copy(h.color);
+      sp.k = h.aim.y > FLOOR_Y + 0.3 ? 0 : 0.16 * (0.22 + h.beat * 0.25) * on * theme.beam / 0.22;
       h.beat *= Math.exp(-dt * 6);
     });
+    // 台座上的落地搖頭燈：左右對稱往上掃；結束時換勝方顏色，佔角時換佔角方顏色、閃一下
+    for (const f of floorHeads) {
+      const sgn = f.side === 'chifuyu' ? -1 : 1;
+      const outer = Math.abs(f.dx) > 10, inner = Math.abs(f.dx) < 6;
+      const speed = (0.45 + 0.45 * themeLevel) * (inner ? 1.25 : 1);
+      const sweep = reducedMotion ? 0 : (0.26 + 0.2 * themeLevel) * Math.sin(patrolT * speed + (sgn > 0 ? Math.PI : 0) + f.phase);
+      const lx = sgn * (outer ? 0.34 : inner ? 0.1 : 0.22) + sweep;                     // 往左右倒
+      const lz = 0.3 + (reducedMotion ? 0 : 0.08 * Math.sin(patrolT * 0.37 + f.phase)); // 往觀眾倒（< 48°）
+      floorDir.set(Math.sin(lx), Math.cos(lx) * Math.cos(lz), Math.cos(lx) * Math.sin(lz)).normalize();
+      f.yoke.rotation.y = Math.atan2(floorDir.x, floorDir.z);
+      f.head.getWorldPosition(tmpV);
+      floorEnd.copy(tmpV).addScaledVector(floorDir, 10);
+      f.head.lookAt(floorEnd);
+      f.lens.getWorldPosition(tmpV);
+      f.beam.position.copy(tmpV);
+      floorEnd.copy(tmpV).addScaledVector(floorDir, FLOOR_LEN);
+      f.beam.lookAt(floorEnd);
+      const r = 0.08 + FLOOR_LEN * 0.035;
+      f.beam.scale.set(r, r, FLOOR_LEN);
+
+      const goalColor = ending ? colors[ending] : focused ? colors[focus.side] : colors[f.side];
+      f.color.lerp(goalColor, 1 - Math.exp(-dt * (focused ? 8 : 3)));
+      const on = (ending ? 1.3 : focused ? 1.4 : f.side === activeSide ? 1.1 : 0.9) * (1 + 1.6 * themeLevel);
+      f.beamMat.uniforms.uColor.value.copy(f.color);
+      f.beamMat.uniforms.uOpacity.value = (0.15 + f.beat * (0.08 + 0.14 * themeLevel)) * on * theme.beam;
+      f.beamMat.uniforms.uTime.value = clock;
+      tmpC.copy(f.color).lerp(WHITE, 0.2 + f.beat * 0.3).multiplyScalar((0.5 + f.beat * 0.6) * (0.9 + 0.7 * themeLevel)); // 燈頭：平常暗一點，不搶棋盤
+      f.lensMat.color.copy(tmpC);
+      // 煙霧：燈腳下那一帶被照亮一點
+      const sp = spots[8 + floorHeads.indexOf(f)];
+      tmpV.y = FLOOR_Y;
+      sp.pos.copy(tmpV);
+      sp.color.copy(f.color);
+      sp.k = 0.05 * on * theme.beam;
+      f.beat *= Math.exp(-dt * 6);
+    }
+    updateLasers(dt, clock);
 
     // 追蹤燈：輪到誰誰亮；結束時勝方最亮、敗方暗下來
     for (const f of follows) {
@@ -631,6 +958,10 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
       f.mat.uniforms.uOpacity.value = theme.follow.beam * f.level;
       f.mat.uniforms.uTime.value = clock;
       f.floorMat.opacity = theme.follow.floor * f.level;
+      const sp = spots[6 + follows.indexOf(f)];
+      sp.pos.copy(target);
+      sp.color.copy(f.mat.uniforms.uColor.value);
+      sp.k = 0.05 * f.level;
     }
 
     // 灰塵慢慢往上飄
@@ -652,7 +983,7 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
       // 結局時勝方的光柱照拍子跳（主循環已經停了，沒有音符可跟）
       if ((columns && isPlaying(side, i & 7)) || ending === side) energy[i] = 0.55 + Math.random() * 0.45;
     }
-    if (lights || ending) for (const h of heads) h.beat = 1;
+    if (lights || ending) for (const h of [...heads, ...floorHeads]) h.beat = 1;
   }
 
   /** 某一軌出了一個音：那一條光柱跳起來。 */
@@ -666,6 +997,8 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
   function pulse() {
     if (reducedMotion) return;
     for (const h of heads) h.beat = 1;
+    for (const f of floorHeads) f.beat = 1;
+    for (const L of lasers) L.flash = 1;
   }
 
   /** 整體音量（0–1，頻譜平均）與低頻量：LED 牆亮度跟著呼吸。 */
@@ -682,15 +1015,24 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
     pulse,
     setEnergy,
     /** 遊戲結束：winner 為 'chifuyu' | 'teto' | null（平手）；傳 undefined 回到遊戲中。 */
-    setEnding(winner) { ending = winner; },
+    setEnding(winner) { ending = winner; if (winner !== undefined) { focus = null; wallFlash = null; } },
     /** 主題曲歌詞：frame 是 theme-lyrics.js 的 lyricFrame()；null 換回名字。內容沒變就不重畫。 */
-    setLyrics(frame) {
-      const key = frame ? frame.key : null;
-      if (key === lyricKey) return;
-      lyricKey = key;
-      wallText.draw(frame);
-      textGain.value = frame ? 1.35 : 1;
+    setLyrics(frame) { wallLyrics = frame || null; },
+    /** 主題曲狀態（StudioAudio.themeState()，沒有就 null）：雷射照段落動 */
+    setTheme(th) { themeIn = th || null; },
+    /** 佔角：搖頭燈全部打向 p（世界座標）並換成 side 的顏色；傳 null 放回去巡邏 */
+    focus(p, side) {
+      focus = p ? { x: p.x, y: p.y, z: p.z, side } : null;
+      if (focus && !reducedMotion) for (const h of [...heads, ...floorHeads]) h.beat = 1;
     },
+    /** LED 牆打出 CORNER（side 的顏色）seconds 秒；主題曲唱歌詞時不打 */
+    flashWall(side, seconds = 1.8) {
+      wallFlash = { side, start: lastClock, until: lastClock + seconds };
+    },
+    /** 燈打在地上的位置、顏色、強度（haze3d.js 用來照亮煙霧） */
+    spots,
+    /** 主題曲讓舞台變亮多少（0–1） */
+    get themeLevel() { return themeLevel; },
     /** 倒影群組：立繪等物件放進來就會出現在地板倒影裡 */
     mirrorGroup,
     setSize() {},
@@ -704,6 +1046,9 @@ export function createStage(scene, { center, colors, isPlaying, characterPos, gl
     widePoints: [
       new THREE.Vector3(cx - WALL.w / 2 - 2, WALL.y0 + WALL.h, WALL.z),
       new THREE.Vector3(cx + WALL.w / 2 + 2, WALL.y0 + WALL.h, WALL.z),
+      // 燈架上緣（兩端的搖頭燈那一段）：16:9 的遠景原本只看得到半顆搖頭燈、燈架整條在畫面外
+      new THREE.Vector3(cx + HEAD_X[0] - 0.6, TRUSS.y + TRUSS.size / 2 + 0.15, TRUSS.z),
+      new THREE.Vector3(cx + HEAD_X[5] + 0.6, TRUSS.y + TRUSS.size / 2 + 0.15, TRUSS.z),
       new THREE.Vector3(cx - WALL.w / 2 - 2, FLOOR_Y, WALL.z + 3),
       new THREE.Vector3(cx + WALL.w / 2 + 2, FLOOR_Y, WALL.z + 3),
     ],

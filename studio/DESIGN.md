@@ -298,6 +298,7 @@ tools/music-research/ 參考曲分析與混音量測（Python，venv 在專案�
 | `setAllLevels({ chifuyu: [8], teto: [8] })` | 一次設 16 軌 |
 | `onMove({ side, row, col, flips })` | 落子音效，`flips` 是翻面數 |
 | `onCorner(side)` | 佔角過門 |
+| `cornerPlan(side)` | 最近一次佔角過門的音符表 `{ silent, step, notes: [{ s, n, l, inst, v, in }] }`，`in` 是幾秒後聽得到（扣掉輸出延遲）。主題曲期間過門被擋掉時回傳同樣時間、不出聲的一份（`silent: true`）。畫面的佔角五線譜（`src/fx3d.js`）照這個排音符 |
 | `playEnding(winner)` → Promise | `winner` 是 `'chifuyu'`／`'teto'`／`'draw'` |
 | `onBeat(cb)` → unsubscribe | 每拍回呼（對齊實際輸出時間） |
 | `nextBeatTime()` | 下一拍的 AudioContext 時間 |
@@ -428,6 +429,8 @@ tools/music-research/ 參考曲分析與混音量測（Python，venv 在專案�
 4. `node tools/studio/samples.mjs build`：`theme-` 開頭的檔用單聲道 Ogg，引擎載入時不對齊 8 小節，播放時提早 0.25 秒開始（片段的 `pre`）。
 
 音量（`cut-vocals.mjs` 的 `THEME_GAIN_DB`）：齊唱兩條照主歌的修正會比伴奏大太多，各少 2.5 dB；和聲在每條主旋律下面約 7 dB。結果：副歌人聲單獨 −10.6 LUFS、整體 −8.8（主歌整體 −9.6），三個檔峰值都在 −1 dBFS 以下，打包不會被限幅。實測音準都在譜上 ±0.05 半音以內（千冬和聲最高 A♭5 也唱得到）。
+
+2026-12-06：使用者說副歌テト太小聲。量起來兩人響度只差 0.6 LUFS（千冬 −20.1、テト −20.7，含各自推桿），但千冬的聲音比較亮（頻譜重心約 2.8 kHz，テト約 2.2 kHz），齊唱時會把テト蓋掉。テト的副歌片段在 `song.js` 加了 `gain: 3`（dB），引擎播這段音檔時多接一個 GainNode，不改音檔、不動推桿（音檔峰值已經 −1.7 dBFS，改音檔會在打包時被限幅）。試聽前後對照：`studio/drafts/主題曲副歌-テト調整前.wav`、`…調整後.wav`。
 
 副歌歌詞（原創）：そらいろと あかいろ／ふたりなら ひかるよ／けんかの つづきは／このうたの あとでね（天空藍和紅色／兩個人一起就會發光／吵架的後續／等這首歌唱完再說喔）。「は」當助詞寫成「わ」。
 

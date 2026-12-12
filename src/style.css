@@ -1,23 +1,44 @@
 /*
- * 夜店 DJ 台風格：深色舞台、霓虹色角色，中間是 3D 控制器。
- * UI 用「硬體面板」的語言：細邊框的深色玻璃面板、液晶顯示窗、LED 電平表；
- * 拉丁字與數字用 Windows 內建的 Bahnschrift 窄體（DIN 風格），中文用微軟正黑體粗體。
+ * 夜店 DJ 台：深色舞台、角色色的燈，中間是 3D 控制器。
+ * UI 就是這台機器的一部分，只用一套「器材」語彙：
+ *   面板：深灰機殼，左上、右下兩角切角（整套 UI 的招牌形狀），沒切的兩角鎖螺絲
+ *   液晶窗：凹進面板的黑色顯示窗，字用 11×11 點陣字（俐方體11號），只有這裡和 LED 會發光
+ *   數字：七段顯示器（DSEG7），暗暗的「88」是沒亮的段
+ *   按鍵：實體按鍵，有厚度、按下去會沉；能按的主要按鍵是琥珀色背光
+ * 顏色：琥珀色是機器本身（提示、焦點、主要按鍵），藍／紅只留給千冬／テト的燈。
  */
 :root {
   --chifuyu: #5fb6ff;
-  --chifuyu-soft: rgba(95, 182, 255, 0.18);
   --teto: #ff2b48;
-  --teto-soft: rgba(255, 43, 72, 0.18);
-  --violet: #9a5cff;
+  --amber: #ffb340;
+  --amber-hi: #ffd08a;
+  --amber-lo: #c77d16;
   --bg: #0b0c13;
-  --panel: #151724;
-  --line: #262a3d;
-  --hair: rgba(255, 255, 255, 0.09);
-  --text: #eef0f8;
-  --muted: #8d94ad;
-  --accent: #ffd95a;
-  --grad: linear-gradient(90deg, var(--chifuyu), var(--violet) 50%, var(--teto));
-  --display: "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", "Microsoft JhengHei", sans-serif;
+  --chassis: #1a1b20;
+  --chassis-hi: #26282e;
+  --chassis-lo: #0c0d10;
+  --lcd: #07090b;
+  --print: #8b8f99;
+  --text: #e8e9ed;
+  --muted: var(--print);
+  --accent: var(--amber); /* 平面備援棋盤的提示色 */
+  --pixel: "Cubic 11", "Microsoft JhengHei", monospace;
+  --seg: "DSEG7 Classic", "Bahnschrift", monospace;
+  --din: "Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", sans-serif;
+  --cut: 12px;
+}
+
+/* 開源字型（assets/fonts/，原檔不修改）：單檔版建置時 Vite 會把 url() 內嵌成 data URL */
+@font-face {
+  font-family: "Cubic 11";
+  src: url("../assets/fonts/Cubic_11.woff2") format("woff2");
+  font-display: block;
+}
+@font-face {
+  font-family: "DSEG7 Classic";
+  src: url("../assets/fonts/DSEG7Classic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
 }
 
 * { box-sizing: border-box; }
@@ -27,7 +48,7 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  font-family: "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
   overflow: hidden;
 }
 
@@ -40,7 +61,133 @@ html, body {
   grid-template-rows: auto 1fr;
 }
 
-/* ---------------------------------------------------------------- 上方：logo｜輪到誰｜新遊戲 */
+/* ---------------------------------------------------------------- 共用零件 */
+
+/* 面板：切角用兩層偽元素畫（外層是邊、內層是面），面板本身不裁切，焦點框和提示泡泡才不會被切掉 */
+/* 陰影放在面板本身（偽元素有 clip-path，陰影會被裁掉）；模糊夠大，看不出是方的 */
+.plate { position: relative; isolation: isolate; box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.7); }
+.plate::before,
+.plate::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.plate::before {
+  inset: 0;
+  background: linear-gradient(rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05) 18%, rgba(0, 0, 0, 0.9));
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.plate::after {
+  inset: 1px;
+  --c2: calc(var(--cut) - 0.6px);
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 3px),
+    linear-gradient(var(--chassis-hi), var(--chassis) 40%, #141519);
+  clip-path: polygon(var(--c2) 0, 100% 0, 100% calc(100% - var(--c2)), calc(100% - var(--c2)) 100%, 0 100%, 0 var(--c2));
+}
+/* 大面板：沒切角的右上、左下各一顆螺絲 */
+.plate.screws::after {
+  background:
+    radial-gradient(circle at calc(100% - 13px) 13px, #5a5d66 0 2px, #2a2c31 2.6px 3.2px, #000 3.6px 4.2px, transparent 4.6px),
+    radial-gradient(circle at 13px calc(100% - 13px), #5a5d66 0 2px, #2a2c31 2.6px 3.2px, #000 3.6px 4.2px, transparent 4.6px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 3px),
+    linear-gradient(var(--chassis-hi), var(--chassis) 40%, #141519);
+}
+
+/* 液晶窗：凹進去的黑色顯示窗，外圈一圈機殼色的框；上面疊一層很淡的點陣格線 */
+.lcd {
+  position: relative;
+  background: var(--lcd);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.9),
+    0 0 0 3px var(--chassis-hi),
+    0 0 0 4px #000,
+    0 1px 0 4px rgba(255, 255, 255, 0.06);
+}
+.lcd::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.26) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.26) 1px, transparent 1px);
+  background-size: 2px 2px;
+}
+
+/* 點陣字：11 的整數倍最清楚，不加粗、不加字距 */
+.px { font-family: var(--pixel); font-weight: 400; letter-spacing: 0; }
+
+/* LED：一顆小燈，--c 決定顏色，加 .on 才亮 */
+.led {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c, var(--amber)) 16%, #101114);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.8);
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.led.on {
+  background: var(--c, var(--amber));
+  box-shadow: 0 0 4px var(--c, var(--amber)), 0 0 10px color-mix(in srgb, var(--c, var(--amber)) 55%, transparent);
+}
+@keyframes led-blink { 50% { opacity: 0.2; } }
+
+/* 按鍵：有厚度（底下一條 3px 的側面），按下去沉 2px */
+.btn {
+  position: relative;
+  font: 700 15px/1 "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+  letter-spacing: 0.12em;
+  padding: 12px 20px 11px 22px;
+  border: 0;
+  border-radius: 4px;
+  color: #d6d8de;
+  background: linear-gradient(#2c2e35, #1f2026);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 3px 0 #08090b,
+    0 4px 0 #000,
+    0 8px 14px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  transition: background 0.12s, transform 0.06s, box-shadow 0.06s;
+}
+.btn:hover { background: linear-gradient(#34363e, #24262c); color: #fff; }
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 #000, 0 3px 6px rgba(0, 0, 0, 0.5);
+}
+/* 主要按鍵：琥珀色背光 */
+.btn.primary {
+  padding: 14px 34px 13px 38px;
+  font-size: 16px;
+  color: #2a1803;
+  background: linear-gradient(var(--amber-hi), var(--amber) 55%, #f29d25);
+  box-shadow:
+    0 0 0 1px #3b2304,
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 3px 0 #8a5410,
+    0 4px 0 #1a0f02,
+    0 0 22px rgba(255, 179, 64, 0.28),
+    0 8px 14px rgba(0, 0, 0, 0.5);
+}
+.btn.primary:hover { background: linear-gradient(#ffe0ad, #ffc25e 55%, #f7a630); color: #1d1002; }
+.btn.primary:active {
+  box-shadow: 0 0 0 1px #3b2304, inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 0 #1a0f02, 0 0 16px rgba(255, 179, 64, 0.22);
+}
+/* 鍵盤焦點：和滑鼠 hover 分開，一眼就看得出現在選到哪 */
+.btn:focus-visible, .pick-card:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 4px;
+}
+
+/* ---------------------------------------------------------------- 上方：logo｜液晶狀態窗｜新遊戲 */
 
 .topbar {
   position: relative;
@@ -49,68 +196,47 @@ html, body {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 16px;
-  padding: 14px 26px 8px;
+  padding: 16px 26px 10px;
 }
 .topbar #btn-new { justify-self: end; }
 
-.logo { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 1rem; }
-.logo-mark {
-  display: grid;
-  grid-template-columns: repeat(2, 12px);
-  gap: 3px;
-  padding: 5px;
-  border-radius: 7px;
-  background: #06070b;
-  box-shadow: inset 0 0 0 1px var(--hair), 0 4px 12px rgba(0, 0, 0, 0.5);
+/* 印在機殼上的字：名字用點陣字，OTHELLO MIX 用窄體，中間一條細線隔開 */
+.logo { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 1rem; font-weight: 400; }
+.logo-names { font-family: var(--pixel); font-size: 22px; line-height: 22px; white-space: nowrap; }
+.logo-names .x { margin: 0 4px; color: var(--print); }
+.logo-sub {
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--din);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: 0.3em;
+  color: var(--print);
+  white-space: nowrap;
 }
-.logo-mark i { width: 12px; height: 12px; border-radius: 3px; }
-.logo-mark .c { background: var(--chifuyu); box-shadow: 0 0 9px var(--chifuyu); }
-.logo-mark .t { background: var(--teto); box-shadow: 0 0 9px var(--teto); }
-.logo-text { display: flex; flex-direction: column; gap: 5px; line-height: 1; }
-.logo-names { font-size: 1.32rem; font-weight: 900; letter-spacing: 0.05em; }
-.logo-names .t-chifuyu { text-shadow: 0 0 14px color-mix(in srgb, var(--chifuyu) 60%, transparent); }
-.logo-names .t-teto { text-shadow: 0 0 14px color-mix(in srgb, var(--teto) 60%, transparent); }
-.logo-names .x { margin: 0 0.3em; color: var(--muted); font-weight: 400; }
-.logo-sub { font-family: var(--display); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.46em; color: var(--muted); }
 
-/* 輪到誰：液晶顯示窗，顏色跟著輪到誰變 */
+/* 輪到誰：液晶窗，字和燈跟著輪到誰變色；沒在下棋時是琥珀色 */
 .status {
+  --c: var(--amber);
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 12px;
-  padding: 7px 22px 7px 8px;
-  border-radius: 10px;
-  background: linear-gradient(#06070b, #0d0f17);
-  border: 1px solid var(--hair);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), inset 0 -12px 20px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.4);
-  color: var(--muted);
-  font-size: 1.05rem;
-  font-weight: 800;
+  min-width: 330px;
+  height: 42px;
+  padding: 0 22px 0 18px;
+  font-family: var(--pixel);
+  font-size: 22px;
+  line-height: 22px;
+  color: var(--c);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--c) 50%, transparent);
   white-space: nowrap;
-  transition: border-color 0.25s, color 0.25s, box-shadow 0.25s;
 }
-.status-tag {
-  font-family: var(--display);
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.3em;
-  padding: 5px 6px 5px 9px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.05);
-  transition: background 0.25s, color 0.25s;
-}
-#status-text { display: flex; align-items: center; gap: 10px; }
-#status-text::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
 body[data-turn="chifuyu"] .status { --c: var(--chifuyu); }
 body[data-turn="teto"] .status { --c: var(--teto); }
-body[data-turn] .status {
-  color: var(--c, var(--muted));
-  border-color: color-mix(in srgb, var(--c, var(--line)) 55%, transparent);
-  box-shadow: inset 0 -12px 20px rgba(0, 0, 0, 0.45), 0 0 26px color-mix(in srgb, var(--c, transparent) 26%, transparent);
-}
-body[data-turn] .status-tag { color: var(--c); background: color-mix(in srgb, var(--c, transparent) 20%, transparent); }
-body[data-turn] #status-text::before { animation: led-blink 1s steps(2, jump-none) infinite; }
-@keyframes led-blink { 50% { opacity: 0.25; } }
+body[data-turn="chifuyu"] .status .led,
+body[data-turn="teto"] .status .led { animation: led-blink 1s steps(2, jump-none) infinite; }
 
 /* ---------------------------------------------------------------- 舞台 */
 
@@ -149,80 +275,91 @@ body[data-turn] #status-text::before { animation: led-blink 1s steps(2, jump-non
 
 /* ---------------------------------------------------------------- 比數條 */
 
-/* 舞台最下方：64 格 LED 電平表（一格一顆棋子），兩端是頭像與棋子數 */
+/* 舞台最下方的一條機殼：頭像窗｜七段數字｜64 格 LED 電平表（一格一顆棋子）｜七段數字｜頭像窗 */
 .scorebar {
+  --cut: 10px;
   position: absolute;
   left: 50%;
   bottom: 18px;
   z-index: 3;
-  width: min(720px, 68%);
+  width: min(740px, 70%);
   transform: translateX(-50%);
   display: grid;
   grid-template-columns: auto auto 1fr auto auto;
   align-items: center;
-  gap: 12px;
-  padding: 7px 10px;
-  border-radius: 14px;
-  background: rgba(7, 8, 13, 0.78);
-  border: 1px solid var(--hair);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  gap: 14px;
+  padding: 9px 12px;
   pointer-events: none;
 }
 
+/* 七段數字：補零成兩位，後面墊一層沒亮的「88」 */
 .sb-num {
-  min-width: 1.5em;
-  font-family: var(--display);
-  font-size: 1.75rem;
+  --c: var(--text);
+  padding: 7px 7px 6px 8px;
+  font-family: var(--seg);
+  font-size: 24px;
   font-weight: 700;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+  color: var(--c);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent);
 }
-.sb-num.chifuyu { color: var(--chifuyu); text-shadow: 0 0 14px color-mix(in srgb, var(--chifuyu) 55%, transparent); }
-.sb-num.teto { color: var(--teto); text-shadow: 0 0 14px color-mix(in srgb, var(--teto) 55%, transparent); }
+.sb-num::before {
+  content: "88";
+  position: absolute;
+  inset: 7px 7px 6px 8px;
+  color: color-mix(in srgb, var(--c) 9%, transparent);
+  text-shadow: none;
+}
+.sb-num.chifuyu { --c: var(--chifuyu); }
+.sb-num.teto { --c: var(--teto); }
 
 .sb-track {
   position: relative;
-  height: 18px;
-  border-radius: 4px;
+  height: 16px;
+  border-radius: 2px;
   overflow: hidden;
-  background: #191c28;
+  background: #17181d;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9);
 }
 /* 格線：每 1/64 留 2px 縫 */
 .sb-track::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent calc(100% - 2px), #07080d calc(100% - 2px));
+  background: linear-gradient(90deg, transparent calc(100% - 2px), #08090b calc(100% - 2px));
   background-size: calc(100% / 64) 100%;
 }
 .sb-fill { position: absolute; top: 0; bottom: 0; width: 0; transition: width 0.45s cubic-bezier(0.3, 1.3, 0.5, 1); }
-.sb-fill.chifuyu { left: 0; background: linear-gradient(90deg, #1b5fb8, var(--chifuyu)); }
-.sb-fill.teto { right: 0; background: linear-gradient(270deg, #a50f27, var(--teto)); }
+.sb-fill.chifuyu { left: 0; background: var(--chifuyu); }
+.sb-fill.teto { right: 0; background: var(--teto); }
 
+/* 頭像：小小的方形顯示窗，輪到誰誰的窗框亮 */
 .sb-icon {
+  --c: var(--print);
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: 3px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.05rem;
-  font-weight: 900;
-  background: #10121b center / cover no-repeat;
-  border: 2px solid var(--c);
+  font-family: var(--pixel);
+  font-size: 22px;
+  background: var(--lcd) center / cover no-repeat;
   color: var(--c);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
-  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 0 2px #2e3037, 0 0 0 3px #000;
+  transition: box-shadow 0.2s;
 }
 .sb-icon.chifuyu { --c: var(--chifuyu); }
 .sb-icon.teto { --c: var(--teto); }
 body[data-turn="chifuyu"] .sb-icon.chifuyu,
-body[data-turn="teto"] .sb-icon.teto { transform: scale(1.12); box-shadow: 0 0 18px var(--c); }
+body[data-turn="teto"] .sb-icon.teto {
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 0 2px var(--c), 0 0 0 3px #000, 0 0 14px color-mix(in srgb, var(--c) 65%, transparent);
+}
 
 /* ---------------------------------------------------------------- 彩蛋：主題曲按鈕（比數條正中央） */
 
-/* 狀態（data-state）：hidden 沒有音樂引擎｜locked 還沒集滿｜ready 可以按｜queued 等句頭、鋪陳中｜playing 唱歌中｜off 不在對局中 */
+/* 狀態（data-state）：hidden 沒有音樂引擎｜locked 還沒集滿｜ready 可以按｜queued 等句頭、鋪陳中｜playing 唱歌中｜off 不在對局中
+   外觀是一顆圓形橡膠鍵，外圈 5 段 LED；解鎖後整顆亮琥珀色 */
 .theme-btn {
   position: absolute;
   left: 50%;
@@ -241,52 +378,61 @@ body[data-turn="teto"] .sb-icon.teto { transform: scale(1.12); box-shadow: 0 0 1
 }
 .theme-btn[data-state="hidden"] { display: none; }
 .theme-btn:disabled { cursor: default; }
-.theme-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.theme-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
+/* 外圈底座：機殼色的圓盤 */
+.theme-btn::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: #101115;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9), 0 0 0 1px #000, 0 1px 0 1px rgba(255, 255, 255, 0.06);
+}
 .tb-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.tb-seg { fill: none; stroke: #2a2e42; stroke-width: 4.2; transition: stroke 0.25s, opacity 0.3s; }
-.tb-seg.on { stroke: var(--seg); filter: drop-shadow(0 0 2.5px var(--seg)); }
-.tb-prog { fill: none; stroke: url(#tb-grad); stroke-width: 4.2; opacity: 0; transition: opacity 0.3s; }
-.tb-track { fill: none; stroke: #2a2e42; stroke-width: 4.2; opacity: 0; transition: opacity 0.3s; }
+.tb-seg { fill: none; stroke: #33261a; stroke-width: 4.2; transition: stroke 0.25s, opacity 0.3s; }
+.tb-seg.on { stroke: var(--amber); filter: drop-shadow(0 0 2.5px var(--amber)); }
+.tb-prog { fill: none; stroke: var(--amber); stroke-width: 4.2; opacity: 0; transition: opacity 0.3s; filter: drop-shadow(0 0 2.5px var(--amber)); }
+.tb-track { fill: none; stroke: #33261a; stroke-width: 4.2; opacity: 0; transition: opacity 0.3s; }
 
 .tb-face {
   position: absolute;
-  inset: 8px;
+  inset: 9px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 50% 30%, #222638, #0b0c13 72%);
-  border: 1px solid var(--hair);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 14px rgba(0, 0, 0, 0.7);
+  background: radial-gradient(circle at 50% 32%, #34363d, #1c1d22 70%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px #000, 0 2px 0 #060708, 0 4px 8px rgba(0, 0, 0, 0.6);
   transition: background 0.3s, box-shadow 0.3s;
 }
-.tb-icon { grid-area: 1 / 1; font-size: 21px; line-height: 1; color: var(--muted); opacity: 0.45; transition: color 0.3s, opacity 0.3s; }
+.tb-icon { grid-area: 1 / 1; font-size: 20px; line-height: 1; color: var(--print); opacity: 0.45; transition: color 0.3s, opacity 0.3s; }
 .tb-count {
   grid-area: 1 / 1;
-  font-family: var(--display);
-  font-size: 22px;
+  font-family: var(--seg);
+  font-size: 18px;
   font-weight: 700;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
+  color: #2a1803;
   opacity: 0;
 }
 
-/* 解鎖：紫色發亮，跟著拍子跳 */
+/* 解鎖：琥珀色背光，跟著拍子跳 */
 .theme-btn[data-state="ready"] .tb-face,
 .theme-btn[data-state="queued"] .tb-face,
 .theme-btn[data-state="playing"] .tb-face {
-  background: radial-gradient(circle at 50% 30%, #b07dff, #4a2393 70%, #2a1158);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 20px rgba(154, 92, 255, 0.65), 0 4px 14px rgba(0, 0, 0, 0.6);
+  background: radial-gradient(circle at 50% 32%, #ffe2b0, var(--amber) 55%, var(--amber-lo));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0 1px #3b2304, 0 2px 0 #6b420a, 0 0 20px rgba(255, 179, 64, 0.55);
 }
 .theme-btn[data-state="ready"] .tb-icon,
-.theme-btn[data-state="playing"] .tb-icon { color: #fff; opacity: 1; text-shadow: 0 0 10px rgba(255, 255, 255, 0.7); }
-.theme-btn[data-state="ready"]:hover .tb-face { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 30px rgba(154, 92, 255, 0.95), 0 4px 14px rgba(0, 0, 0, 0.6); }
+.theme-btn[data-state="playing"] .tb-icon { color: #2a1803; opacity: 1; }
+.theme-btn[data-state="ready"]:hover .tb-face { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 0 0 1px #3b2304, 0 2px 0 #6b420a, 0 0 30px rgba(255, 179, 64, 0.85); }
+.theme-btn[data-state="ready"]:active .tb-face { transform: translateY(2px); }
 .theme-btn.beat .tb-face { animation: tb-beat 0.28s ease-out; }
-@keyframes tb-beat { from { transform: scale(1.09); } }
+@keyframes tb-beat { from { transform: scale(1.08); } }
 
 /* 等句頭：中間倒數幾小節，外圈 LED 輪流跑 */
 .theme-btn[data-state="queued"] .tb-icon { opacity: 0; }
-.theme-btn[data-state="queued"] .tb-count { opacity: 1; text-shadow: 0 0 10px rgba(255, 255, 255, 0.7); }
+.theme-btn[data-state="queued"] .tb-count { opacity: 1; }
 .theme-btn[data-state="queued"] .tb-seg { animation: tb-chase 0.97s steps(1) infinite; animation-delay: calc(var(--k) * 0.194s); }
 @keyframes tb-chase { 0% { opacity: 1; } 20% { opacity: 0.25; } }
 
@@ -297,60 +443,78 @@ body[data-turn="teto"] .sb-icon.teto { transform: scale(1.12); box-shadow: 0 0 1
 
 .theme-btn[data-state="off"] { opacity: 0.45; }
 
-/* 第一次集滿：按鈕彈一下，上方冒一個提示 */
+/* 解鎖：按鈕彈一下，周圍一圈圈琥珀色的光波往外擴 */
 .theme-btn.pop .tb-face { animation: tb-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes tb-pop { 0% { transform: scale(0.6); } 60% { transform: scale(1.2); } }
+.tb-wave { position: absolute; inset: 0; pointer-events: none; filter: drop-shadow(0 0 5px rgba(255, 179, 64, 0.9)); }
+.tb-wave i {
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--amber);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  opacity: 0;
+}
+/* 能按、還沒按：光波一直慢慢往外擴（比解鎖那下淡、擴得小一點），一按就停。
+   要寫在解鎖那組前面：兩組權重一樣，解鎖的 .wave 在的時候要蓋過這組 */
+.theme-btn[data-state="ready"] .tb-wave i { animation: tb-wave-idle 3.2s cubic-bezier(0.2, 0.5, 0.4, 1) infinite; }
+.theme-btn[data-state="ready"] .tb-wave i:nth-child(2) { animation-delay: 0.8s; }
+.theme-btn[data-state="ready"] .tb-wave i:nth-child(3) { animation-delay: 1.6s; }
+.theme-btn[data-state="ready"] .tb-wave i:nth-child(4) { animation-delay: 2.4s; }
+@keyframes tb-wave-idle {
+  0% { transform: scale(0.9); opacity: 0; }
+  10% { opacity: 0.7; }
+  100% { transform: scale(2.7); opacity: 0; }
+}
+.theme-btn.wave .tb-wave i { animation: tb-wave 1.4s cubic-bezier(0.15, 0.6, 0.35, 1) both; }
+.theme-btn.wave .tb-wave i:nth-child(2) { animation-delay: 0.2s; }
+.theme-btn.wave .tb-wave i:nth-child(3) { animation-delay: 0.4s; }
+.theme-btn.wave .tb-wave i:nth-child(4) { animation-delay: 0.6s; }
+@keyframes tb-wave {
+  0% { transform: scale(0.85); opacity: 0; }
+  8% { opacity: 1; }
+  100% { transform: scale(3.8); opacity: 0; }
+}
+
+/* 按鈕上方的提示：一個小液晶窗，琥珀色點陣字，底下一個小尖角指著按鈕 */
 .tb-tip {
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 10px);
-  padding: 5px 12px;
-  border-radius: 999px;
+  bottom: calc(100% + 16px);
+  padding: 6px 10px;
   white-space: nowrap;
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: #fff;
-  background: linear-gradient(90deg, #2f7fd9, #7a45e0 50%, #d8203d);
-  box-shadow: 0 0 18px rgba(154, 92, 255, 0.6), 0 6px 16px rgba(0, 0, 0, 0.6);
+  font-family: var(--pixel);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--amber);
+  text-shadow: 0 0 8px rgba(255, 179, 64, 0.5);
   opacity: 0;
   transform: translate(-50%, 6px);
   transition: opacity 0.3s, transform 0.3s;
   pointer-events: none;
 }
+.tb-tip::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--chassis-hi);
+  border-bottom: 0;
+}
 .tb-tip.show { opacity: 1; transform: translate(-50%, 0); }
-
-/* ---------------------------------------------------------------- 黑膠唱片（選角畫面） */
-
-.vinyl {
-  --size: 84px;
-  position: relative;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background:
-    conic-gradient(from 20deg, transparent 0 9%, rgba(255, 255, 255, 0.09) 13%, transparent 18% 58%, rgba(255, 255, 255, 0.06) 63%, transparent 68%),
-    repeating-radial-gradient(circle, #101118 0 1.5px, #1b1c25 1.5px 3px);
-  box-shadow: 0 0 0 2px #05060a, 0 0 0 4px color-mix(in srgb, var(--c) 35%, transparent), 0 12px 28px rgba(0, 0, 0, 0.55);
-}
-
-.vinyl-label {
-  width: 44%;
-  height: 44%;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle at 50% 50%, #0b0c13 0 7%, transparent 8%), var(--c);
-  color: #0b0c13;
-  font-size: calc(var(--size) * 0.2);
-  font-weight: 900;
-}
-.pick-card.teto .vinyl-label { color: #fff; }
-
-@keyframes spin { to { transform: rotate(360deg); } }
+.tb-tip.swap { animation: tb-tip-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes tb-tip-in { from { scale: 0.85; } }
+.tb-tip b { font-weight: 400; color: #fff4dc; text-shadow: 0 0 8px var(--amber); }
+/* 解鎖那一下：整個窗反白（琥珀底、黑字） */
+.tb-tip[data-kind="unlock"] { background: var(--amber); color: #2a1803; text-shadow: none; }
+.tb-tip[data-kind="unlock"]::after { display: none; }
+/* 常駐邀請：上下飄，點泡泡也算按按鈕 */
+.tb-tip.show[data-kind="cta"] { pointer-events: auto; cursor: pointer; animation: tb-tip-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), tb-bob 1.8s 0.35s ease-in-out infinite; }
+@keyframes tb-bob { 50% { translate: 0 -4px; } }
 
 /* ---------------------------------------------------------------- 平面備援棋盤 */
 
@@ -432,39 +596,7 @@ body[data-turn="teto"] .sb-icon.teto { transform: scale(1.12); box-shadow: 0 0 1
   40% { transform: scale(0.9); }
 }
 
-/* ---------------------------------------------------------------- 按鈕與對話框 */
-
-.btn {
-  font: inherit;
-  font-weight: 800;
-  border-radius: 9px;
-  padding: 9px 20px;
-  cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  color: var(--text);
-  background: linear-gradient(#1b1e2c, #11131c);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 16px rgba(0, 0, 0, 0.35);
-  transition: border-color 0.15s, transform 0.08s, filter 0.15s, box-shadow 0.15s;
-}
-.btn:hover { border-color: rgba(255, 255, 255, 0.28); }
-/* 鍵盤焦點：和滑鼠 hover 分開，一眼就看得出現在選到哪 */
-.btn:focus-visible, .pick-card:focus-visible, .order input:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-.btn:active { transform: translateY(2px); }
-.btn-new span { margin-right: 4px; color: var(--muted); }
-
-.btn.primary {
-  border: none;
-  padding: 13px 46px;
-  font-size: 1.05rem;
-  letter-spacing: 0.1em;
-  color: #fff;
-  background: linear-gradient(90deg, #2a7fe0, #8a4dff 50%, #e3243f);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 10px 30px rgba(130, 80, 255, 0.35);
-}
-.btn.primary:hover { filter: brightness(1.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 42px rgba(150, 90, 255, 0.55); }
+/* ---------------------------------------------------------------- 對話框（開始畫面、製作名單） */
 
 .overlay {
   position: fixed;
@@ -473,164 +605,386 @@ body[data-turn="teto"] .sb-icon.teto { transform: scale(1.12); box-shadow: 0 0 1
   align-items: center;
   justify-content: center;
   /* 遮罩淡一點，背後的舞台看得到；不用 backdrop-filter：疊在 WebGL 上會讓文字閃爍 */
-  background: radial-gradient(ellipse at 50% 45%, rgba(6, 7, 12, 0.3), rgba(6, 7, 12, 0.72));
+  background: radial-gradient(ellipse at 50% 45%, rgba(6, 7, 12, 0.35), rgba(6, 7, 12, 0.75));
   z-index: 10;
 }
 .overlay.hidden { display: none; }
 
 .dialog {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(180deg, rgba(23, 26, 40, 0.95), rgba(11, 13, 21, 0.95));
-  border: 1px solid var(--hair);
-  border-radius: 16px;
-  padding: 30px 38px 24px;
-  text-align: center;
-  min-width: 340px;
-  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  animation: dialog-in 0.32s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-/* 上緣一條藍紫紅漸層，底下一層淡淡的 LED 點陣 */
-.dialog::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--grad); }
-.dialog::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.3px);
-  background-size: 7px 7px;
-  -webkit-mask-image: linear-gradient(rgba(0, 0, 0, 0.9), transparent 70%);
-  mask-image: linear-gradient(rgba(0, 0, 0, 0.9), transparent 70%);
-}
-.dialog > * { position: relative; z-index: 1; }
-
-@keyframes dialog-in {
-  from { opacity: 0; transform: translateY(14px) scale(0.97); }
-}
-
-.kicker {
-  margin: 0 0 8px;
-  padding-left: 0.5em;
-  font-family: var(--display);
-  font-size: 0.74rem;
-  font-weight: 700;
-  letter-spacing: 0.5em;
-  background: var(--grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.dialog h2 { margin: 0 0 22px; font-size: 1.55rem; font-weight: 900; letter-spacing: 0.05em; }
-
-.pick { display: flex; gap: 16px; justify-content: center; margin-bottom: 20px; }
-
-.pick-card {
-  font: inherit;
+  padding: 26px 30px 28px;
   color: var(--text);
-  width: 172px;
-  padding: 18px 10px 16px;
-  border-radius: 14px;
-  background:
-    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%),
-    #10131e;
-  border: 1px solid var(--hair);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  animation: dialog-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-.pick-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c) 45%, transparent); }
-.pick-card .name { font-size: 1.08rem; font-weight: 900; letter-spacing: 0.04em; }
-.pick-card .desc { font-size: 0.8rem; color: var(--muted); }
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+/* 標題：面板最上面一條液晶窗 */
+.lcd-title {
+  margin: 0 0 26px;
+  padding: 11px 16px;
+  font-family: var(--pixel);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--amber);
+  text-shadow: 0 0 8px rgba(255, 179, 64, 0.5);
+}
+
+/* 開始畫面：上面液晶窗＋製作名單鍵；左邊兩顆角色鍵，右邊先後手開關、音量推桿，開始鍵貼齊角色鍵底部 */
+.setup { width: 736px; }
+.setup-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 18px; margin-bottom: 26px; }
+.setup-head .lcd-title { margin: 0; }
+.setup-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 30px;
+  align-items: start;
+}
+
+.pick { display: grid; grid-template-columns: repeat(2, 168px); gap: 14px; }
+
+/* 角色鍵：上半是背光顯示窗（選到才亮、頭像才有顏色），下半是印在鍵上的名字 */
+.pick-card {
+  --c: var(--print);
+  position: relative;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 12px 12px 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(#2a2c33, #1d1e24);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 4px 0 #08090b,
+    0 5px 0 #000,
+    0 10px 16px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: background 0.12s, transform 0.08s, box-shadow 0.08s;
+}
 .pick-card.chifuyu { --c: var(--chifuyu); }
 .pick-card.teto { --c: var(--teto); }
-.pick-card.selected .vinyl { animation: spin 3.6s linear infinite; }
+.pick-card:hover { background: linear-gradient(#30323a, #212329); }
+.pick-face {
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  font-family: var(--pixel);
+  font-size: 66px;
+  color: color-mix(in srgb, var(--c) 40%, #222);
+  background: var(--lcd) center / 92% no-repeat;
+  background-image: var(--face, none);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000, 0 1px 0 rgba(255, 255, 255, 0.06);
+  filter: grayscale(0.85) brightness(0.55);
+  transition: filter 0.2s, background-color 0.2s;
+}
+.pick-card .name { font-size: 17px; font-weight: 900; letter-spacing: 0.06em; }
+.pick-card .desc { font-size: 12.5px; line-height: 1.55; color: var(--print); }
+.pick-card .led { position: absolute; top: 20px; right: 20px; z-index: 1; }
+/* 選到：鍵沉下去、燈亮、顯示窗背光打開 */
 .pick-card.selected {
-  border-color: var(--c);
-  box-shadow: 0 0 0 1px var(--c), 0 0 34px color-mix(in srgb, var(--c) 32%, transparent), inset 0 0 34px color-mix(in srgb, var(--c) 10%, transparent);
+  transform: translateY(3px);
+  background: linear-gradient(#24262c, #1b1c21);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 0 #08090b,
+    0 2px 0 #000,
+    0 0 0 3px color-mix(in srgb, var(--c) 55%, transparent),
+    0 4px 10px rgba(0, 0, 0, 0.45);
 }
-.pick-card.selected .name { color: var(--c); }
-
-/* 先後手：分段切換鈕 */
-.order { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 20px; border-radius: 10px; background: #0a0c13; border: 1px solid var(--hair); }
-.order label { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 7px; color: var(--muted); font-weight: 800; font-size: 0.92rem; cursor: pointer; transition: background 0.15s, color 0.15s; }
-.order label:has(input:checked) { background: #1d2131; color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
-.order input { margin: 0; accent-color: var(--accent); }
-
-/* 開始畫面的音量滑桿 */
-.volume { display: grid; gap: 8px; max-width: 320px; margin: 0 auto 22px; }
-.vol-row { display: grid; grid-template-columns: 4.6em 1fr 2.2em; align-items: center; gap: 12px; color: var(--muted); font-weight: 700; font-size: 0.88rem; text-align: left; }
-.vol-row input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
-.vol-row output { text-align: right; font-family: var(--display); font-size: 1rem; font-variant-numeric: tabular-nums; color: var(--text); }
-.vol-row input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
-/* 開始畫面最下面的音樂出處（CC BY 與 SynthV ライト版規定要標示） */
-.credits { max-width: 430px; margin: 18px auto 0; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 0.66rem; line-height: 1.55; color: var(--muted); opacity: 0.8; }
-.actions { display: flex; gap: 12px; justify-content: center; }
-
-/* ---------------------------------------------------------------- 結算：整個畫面的勝利演出 */
-
-/* 不用對話框：大字浮在舞台上方，燈光秀和棋盤都還看得到 */
-.result-overlay {
-  align-items: flex-start;
-  padding-top: 11vh;
-  background: linear-gradient(rgba(6, 7, 12, 0.62), rgba(6, 7, 12, 0.15) 58%, rgba(6, 7, 12, 0.5));
+.pick-card.selected .pick-face {
+  filter: none;
+  background-color: color-mix(in srgb, var(--c) 22%, #07090b);
+  background-image: var(--face, none), radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 50%, transparent), transparent 70%);
+  background-size: 92%, cover;
+  color: var(--c);
 }
-#result[data-winner="chifuyu"] { --wc: var(--chifuyu); }
-#result[data-winner="teto"] { --wc: var(--teto); }
-#result[data-winner="draw"] { --wc: #d9dcff; }
-.dialog.result { background: none; border: none; box-shadow: none; overflow: visible; min-width: 0; padding: 0 20px; animation: none; }
-.dialog.result::before, .dialog.result::after { display: none; }
-.result-kicker {
+.pick-card.selected .led { background: var(--c); box-shadow: 0 0 4px var(--c), 0 0 10px color-mix(in srgb, var(--c) 55%, transparent); }
+
+/* 右邊的控制區：左邊一欄是印在面板上的灰字 */
+.controls { display: flex; flex-direction: column; gap: 18px; align-self: stretch; padding-top: 4px; }
+.controls #btn-start { margin-top: auto; width: 100%; }
+.ctl-row { display: grid; grid-template-columns: 5.2em 1fr auto; align-items: center; gap: 14px; }
+.ctl-label { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: var(--print); white-space: nowrap; }
+
+/* 先後手：兩顆並排的按鍵，選到的那顆沉下去、燈亮 */
+.order {
+  grid-column: 2 / -1;
+  justify-self: start;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 5px;
+  background: #050607;
+  box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.order label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 15px 8px 12px;
+  border-radius: 3px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--print);
+  background: linear-gradient(#2a2c33, #1e1f25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 #000;
+  cursor: pointer;
+  transition: color 0.12s, transform 0.06s;
+}
+.order label:hover { color: var(--text); }
+.order input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.order label:has(input:checked) {
+  transform: translateY(1px);
+  color: var(--text);
+  background: linear-gradient(#1f2026, #24262c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 0 #000;
+}
+.order label:has(input:checked) .led { background: var(--amber); box-shadow: 0 0 4px var(--amber), 0 0 10px rgba(255, 179, 64, 0.55); }
+.order label:has(input:focus-visible) { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* 音量：推桿（溝槽＋推桿帽，帽子中間一條琥珀色線），右邊七段數字 */
+.vol-row input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
   margin: 0;
-  font-family: var(--display);
-  font-size: clamp(64px, 10.5vw, 150px);
+  background: transparent;
+  cursor: pointer;
+}
+.vol-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #040506;
+  box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.vol-row input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: #040506;
+  box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.vol-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 26px;
+  margin-top: -10px;
+  border-radius: 2px;
+  background:
+    linear-gradient(transparent 46%, var(--amber) 46% 58%, transparent 58%),
+    linear-gradient(90deg, #3d3f47, #62656e 50%, #3d3f47);
+  box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 4px rgba(0, 0, 0, 0.6);
+}
+.vol-row input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 26px;
+  border: 0;
+  border-radius: 2px;
+  background:
+    linear-gradient(transparent 46%, var(--amber) 46% 58%, transparent 58%),
+    linear-gradient(90deg, #3d3f47, #62656e 50%, #3d3f47);
+  box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 4px rgba(0, 0, 0, 0.6);
+}
+.vol-row input[type="range"]:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; border-radius: 4px; }
+.vol-row output {
+  position: relative;
+  min-width: 3.4em;
+  padding: 6px 7px 5px;
+  font-family: var(--seg);
+  font-size: 15px;
   font-weight: 700;
-  line-height: 0.92;
-  letter-spacing: 0.03em;
-  color: #fff;
-  text-shadow: 0 0 4px var(--wc), 0 0 26px var(--wc), 0 0 70px color-mix(in srgb, var(--wc) 55%, transparent);
-  animation: kicker-in 0.75s cubic-bezier(0.2, 0.9, 0.25, 1.25) both;
+  line-height: 1;
+  text-align: right;
+  color: var(--amber);
+  text-shadow: 0 0 7px rgba(255, 179, 64, 0.55);
 }
-@keyframes kicker-in {
-  from { opacity: 0; transform: scale(1.35); letter-spacing: 0.3em; filter: blur(8px); }
+.vol-row output::before {
+  content: "888";
+  position: absolute;
+  right: 7px;
+  top: 6px;
+  color: rgba(255, 179, 64, 0.08);
+  text-shadow: none;
 }
+
+/* 最下面一排：左邊次要按鍵，右邊主要按鍵 */
+.panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.panel-foot .btn.primary { min-width: 210px; }
+.panel-foot.end { justify-content: flex-end; }
+
+/* 製作名單（CC BY 與 SynthV ライト版規定要標示） */
+.credits-dialog { width: min(640px, calc(100vw - 32px)); }
+.credits {
+  display: grid;
+  grid-template-columns: 5.4em 1fr;
+  gap: 12px 18px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  text-align: left;
+}
+.credits dt { font-weight: 700; letter-spacing: 0.1em; color: var(--print); }
+.credits dd { margin: 0; color: #c9cbd2; }
+.credits a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.credits a:hover { color: #fff; }
+.credits a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 2px; }
+
+/* ---------------------------------------------------------------- 結算：勝方角色當主角 */
+
+/* 不用對話框：字放在勝方「對面」那一側，鏡頭推近的勝方立繪留給畫面；平手放中間 */
+.result-overlay {
+  justify-content: center;
+  padding: 0 7vw 6vh;
+  background: radial-gradient(ellipse at 50% 45%, rgba(6, 7, 12, 0.25), rgba(6, 7, 12, 0.7));
+}
+#result[data-winner="teto"] {
+  --wc: var(--teto);
+  justify-content: flex-start;
+  background: linear-gradient(90deg, rgba(6, 7, 12, 0.82), rgba(6, 7, 12, 0.5) 38%, rgba(6, 7, 12, 0) 62%);
+}
+#result[data-winner="chifuyu"] {
+  --wc: var(--chifuyu);
+  justify-content: flex-end;
+  background: linear-gradient(270deg, rgba(6, 7, 12, 0.82), rgba(6, 7, 12, 0.5) 38%, rgba(6, 7, 12, 0) 62%);
+}
+#result[data-winner="draw"] { --wc: var(--amber); }
+
+.dialog.result { padding: 0; text-align: left; animation: none; }
+#result[data-winner="draw"] .dialog.result { text-align: center; }
+
+/* 你贏了／你輸了：小液晶窗 */
+.result-kicker {
+  display: inline-block;
+  margin: 0 0 26px 4px;
+  padding: 8px 12px;
+  font-family: var(--pixel);
+  font-size: 22px;
+  line-height: 22px;
+  color: var(--amber);
+  text-shadow: 0 0 8px rgba(255, 179, 64, 0.5);
+}
+.result-kicker:empty { display: none; }
+
+/* 大標：點陣字 88px（11 的 8 倍），名字一行、「勝利」一行，勝方顏色的 LED 光 */
 .dialog.result h2 {
-  margin: 14px 0 4px;
-  font-size: 1.7rem;
+  margin: 0 0 30px;
+  font-family: var(--pixel);
+  font-size: 88px;
+  font-weight: 400;
+  line-height: 99px;
   color: var(--wc);
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
-  animation: rise-in 0.5s 0.3s ease-out both;
+  text-shadow: 0 0 2px var(--wc), 0 0 18px color-mix(in srgb, var(--wc) 55%, transparent), 0 4px 30px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
 }
+.dialog.result h2 .win { display: block; color: #fff; text-shadow: 0 0 18px color-mix(in srgb, var(--wc) 70%, transparent), 0 4px 30px rgba(0, 0, 0, 0.8); }
+
+/* 比分：液晶窗裡的七段數字，兩邊是點陣字的名字 */
 .result-score {
-  margin: 0 0 6px;
-  font-family: var(--display);
-  font-size: 2.4rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
-  animation: rise-in 0.5s 0.42s ease-out both;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 14px 4px;
+  padding: 14px 20px 13px;
 }
-.result-ai { margin: 0 0 22px; font-size: 0.82rem; color: var(--muted); text-shadow: 0 1px 8px #000; animation: rise-in 0.5s 0.5s ease-out both; }
-.dialog.result .actions { animation: rise-in 0.5s 0.58s ease-out both; }
-@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
+.rs-name { font-family: var(--pixel); font-size: 22px; line-height: 22px; }
+.rs-num {
+  position: relative;
+  font-family: var(--seg);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0 10px currentColor;
+}
+.rs-num::before {
+  content: "88";
+  position: absolute;
+  inset: 0;
+  opacity: 0.08;
+  text-shadow: none;
+}
+.rs-colon { font-family: var(--seg); font-size: 40px; line-height: 1; color: #6d717c; }
+.result-score .chifuyu { color: var(--chifuyu); }
+.result-score .teto { color: var(--teto); }
+
+/* AI 思考時間：比分窗底下一行印在面板上的灰字 */
+.result-ai { margin: 0 0 30px 6px; font-size: 13px; letter-spacing: 0.04em; color: var(--print); text-shadow: 0 1px 6px #000; }
+.result-ai:empty { display: none; }
+.actions { display: flex; gap: 16px; justify-content: flex-start; margin-left: 4px; }
+#result[data-winner="draw"] .actions { justify-content: center; }
+
+/* 進場：像 LED 字幕機一格一格掃出來，再依序亮起比分和按鍵 */
+#result:not(.hidden) .result-kicker { animation: scan-in 0.36s steps(6) both; }
+#result:not(.hidden) .dialog.result h2 { animation: scan-in 0.62s 0.18s steps(12) both; }
+#result:not(.hidden) .result-score { animation: power-on 0.4s 0.75s both; }
+#result:not(.hidden) .result-ai { animation: rise-in 0.35s 0.88s ease-out both; }
+#result:not(.hidden) .actions { animation: rise-in 0.35s 0.95s ease-out both; }
+@keyframes scan-in {
+  from { clip-path: inset(-60px 100% -60px -60px); }
+  to { clip-path: inset(-60px -60px -60px -60px); }
+}
+@keyframes power-on {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  45% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+
+@media (max-width: 1400px) {
+  .dialog.result h2 { font-size: 66px; line-height: 77px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog, .flat-pad.will-flip, .pick-card.selected .vinyl, .result-kicker, .dialog.result h2, .result-score, .result-ai, .dialog.result .actions, body[data-turn] #status-text::before { animation: none; }
-  .sb-fill, .sb-icon { transition: none; }
-  .theme-btn .tb-seg, .theme-btn .tb-face { animation: none !important; }
+  .dialog, .flat-pad.will-flip, .status .led,
+  #result:not(.hidden) .result-kicker, #result:not(.hidden) .dialog.result h2,
+  #result:not(.hidden) .result-score, #result:not(.hidden) .result-ai, #result:not(.hidden) .actions { animation: none !important; }
+  .sb-fill, .sb-icon, .btn, .pick-card { transition: none; }
+  .theme-btn .tb-seg, .theme-btn .tb-face, .theme-btn .tb-tip { animation: none !important; }
+  .tb-wave { display: none; }
 }
 
 /* ---------------------------------------------------------------- 窄螢幕 */
 
 @media (max-width: 860px) {
   html, body { overflow: auto; }
-  .topbar { grid-template-columns: 1fr auto; }
-  .topbar .status { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
+  .topbar { grid-template-columns: 1fr auto; padding: 12px 14px 8px; }
+  .topbar .status { grid-row: 2; grid-column: 1 / -1; justify-self: center; min-width: 0; }
+  .logo-sub { display: none; }
   .stage { min-height: 70vh; }
-  .scorebar { width: 92%; bottom: 10px; gap: 8px; }
-  .sb-icon { width: 32px; height: 32px; font-size: 0.9rem; }
-  .sb-num { font-size: 1.35rem; }
+  .scorebar { width: 94%; bottom: 10px; gap: 8px; }
+  .sb-icon { width: 32px; height: 32px; font-size: 11px; }
+  .sb-num { font-size: 18px; }
   .flat-board { --cell: min(calc((100vw - 60px) / 9.4), 52px); }
+
+  .overlay { align-items: flex-start; overflow-y: auto; padding: 16px 0; }
+  .setup { width: calc(100vw - 24px); padding: 20px 18px 22px; }
+  .setup-body { grid-template-columns: 1fr; gap: 24px; }
+  .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .result-overlay, #result[data-winner] { justify-content: center; align-items: center; padding: 0 16px; background: rgba(6, 7, 12, 0.72); }
+  .dialog.result, #result[data-winner] .dialog.result { text-align: center; }
+  .dialog.result h2 { font-size: 44px; line-height: 55px; }
+  .actions { justify-content: center; }
+  .rs-num, .rs-colon { font-size: 28px; }
 }
