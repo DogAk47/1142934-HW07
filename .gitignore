@@ -17,3 +17,6 @@ studio/drafts/
 # 官方參考圖（版權屬權利方）：只留在本機給生圖對照，不上傳
 assets/characters/ref/*
 !assets/characters/ref/README.md
+
+# 字型原始下載（壓縮檔、解壓內容）：只取需要的檔案放 assets/fonts/
+tools/fonts/cache/

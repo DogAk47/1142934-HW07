@@ -487,8 +487,10 @@
       [seg(at(TB.verse), harmony, { loop: 'chifuyu-7' }), seg(at(TB.chorus), melEvents(CHORUS_HARM, 0.66), { loop: 'theme-chifuyu-7', pre: VOCAL_PRE })],
     ],
     teto: [
-      // t-hook：主歌原本的回嘴；副歌和千冬齊唱同一條旋律
-      [seg(at(TB.verse), hook, { loop: 'teto-0' }), seg(at(TB.chorus), melEvents(CHORUS_MEL, 0.62), { loop: 'theme-teto-0', pre: VOCAL_PRE })],
+      // t-hook：主歌原本的回嘴；副歌和千冬齊唱同一條旋律。
+      // 副歌拉大 3 dB（2026-12-06 使用者說テト太小聲）：兩人響度本來只差 0.6 LUFS，但千冬的聲音比較亮，齊唱時會把テト蓋掉。
+      // 加在播放端（gain，dB），不改音檔：音檔峰值已經 −1.7 dBFS，再大打包時會被限幅
+      [seg(at(TB.verse), hook, { loop: 'teto-0' }), seg(at(TB.chorus), melEvents(CHORUS_MEL, 0.62), { loop: 'theme-teto-0', pre: VOCAL_PRE, gain: 3 })],
       // t-kick：前奏第 4 小節尾加兩下推進
       [seg(0, [...take(kick, 0, 4, TB.intro), ev(at(3) + 11, 'kick', 0.62), ev(at(3) + 14, 'kick', 0.74),
         ...take(kick, 0, 8, TB.verse), ...chorusKick(), ...outro(kick, false), ...fin.kick])],

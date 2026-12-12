@@ -54,6 +54,29 @@ html = html.replace('</head>', () => '<style>' + css + '</style>\n</head>');
 // 用函式取代，避免編譯後程式碼裡的 $ 符號被當成特殊字元
 html = html.replace(/<script type="module" src="\/src\/main\.js"><\/script>/, () => inline(js));
 
+// 第三方授權全文放在檔案開頭：
+// three.js（MIT）要附版權聲明和授權全文，Vite 壓縮時會拿掉原本的 @license 註解；
+// 兩套字型（SIL OFL 1.1）和軟體一起散布時，也要附上版權聲明和授權（assets/fonts/）。
+{
+  const text = async (p) => (await readFile(path.join(root, p), 'utf8')).trim().replace(/--/g, '- -'); // HTML 註解裡不能有 --
+  const notice = [
+    '<!--',
+    'Third-party notices for software and fonts bundled in this file.',
+    '',
+    '== three.js == https://github.com/mrdoob/three.js',
+    await text('node_modules/three/LICENSE'),
+    '',
+    '== DSEG7 Classic (font, unmodified) == https://github.com/keshikan/DSEG',
+    await text('assets/fonts/DSEG-LICENSE.txt'),
+    '',
+    '== Cubic 11 / 俐方體11號 (font, unmodified) == https://github.com/ACh-K/Cubic-11',
+    await text('assets/fonts/Cubic_11-OFL.txt'),
+    '-->',
+    '',
+  ].join('\n');
+  html = html.replace(/^(<!DOCTYPE html>\s*)/i, (m) => m + notice);
+}
+
 const target = path.join(root, '1142934-HW07.html');
 await writeFile(target, html, 'utf8');
 console.log('Offline game:', target, '(' + Buffer.byteLength(html) + ' bytes)');

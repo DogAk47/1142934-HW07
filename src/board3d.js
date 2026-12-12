@@ -2,7 +2,7 @@
  * 3D 棋盤：Launchpad / MPC 風格的 DJ pad 控制器。
  * - 8×8 顆半透明矽膠 pad，一格一格分開；棋子就是亮起來的 pad（千冬冰藍、テト紅）
  * - 上緣 8 顆千冬軌道燈（直行）、左緣 8 顆テト軌道燈（橫列）
- * - 落子時 pad 被按下再彈起，翻子時燈光從落子點一圈圈往外換色
+ * - 落子時 pad 被按下再彈起，翻子時燈光從落子點一圈圈往外換色；衝擊波、火花、佔角的五線譜在 fx3d.js
  * - 鏡頭斜看，滑鼠移動時視角稍微跟著偏
  */
 import * as THREE from 'three';
@@ -17,6 +17,8 @@ import { createCharacters } from './characters3d.js';
 import { createCrowd } from './crowd3d.js';
 import { pickStaging, pickTheme } from './stage-theme.js';
 import { lyricFrame } from './theme-lyrics.js';
+import { createFx } from './fx3d.js';
+import { createHaze } from './haze3d.js';
 
 export const LED_COLORS = { chifuyu: '#2f9bff', teto: '#ff1f3d' };
 const COLORS = { chifuyu: new THREE.Color(LED_COLORS.chifuyu), teto: new THREE.Color(LED_COLORS.teto) };
@@ -34,6 +36,7 @@ const BODY = { x0: -5.6, x1: 4.45, z0: -5.6, z1: 5.05 };
 const BODY_W = BODY.x1 - BODY.x0, BODY_D = BODY.z1 - BODY.z0;
 const BODY_CX = (BODY.x0 + BODY.x1) / 2, BODY_CZ = (BODY.z0 + BODY.z1) / 2;
 
+const CORNERS = [0, 7, 56, 63];
 const padX = (i) => ((i & 7) - 3.5);
 const padZ = (i) => ((i >> 3) - 3.5);
 
@@ -156,14 +159,15 @@ function printTexture(trackLabels) {
   g.fillText('TETO TRACKS ▸', 0, 0);
   g.restore();
 
-  // 下緣標題
-  g.textAlign = 'center';
+  // 下緣的字分在左右兩端，中間空出來給比數條上的主題曲提示
   g.font = font(0.26 * S, 800);
   g.fillStyle = 'rgba(255,255,255,0.55)';
-  g.fillText('OTHELLO MIX', X(BODY_CX + 0.55) - 1.5 * S, Z(4.62));
+  g.textAlign = 'left';
+  g.fillText('OTHELLO MIX', X(BODY.x0 + 0.85), Z(4.62));
   g.font = font(0.18 * S, 600);
   g.fillStyle = 'rgba(255,255,255,0.32)';
-  g.fillText('CHIFUYU × TETO  ·  64-PAD CONTROLLER', X(BODY_CX + 0.55) + 1.6 * S, Z(4.62));
+  g.textAlign = 'right';
+  g.fillText('64-PAD CONTROLLER', X(BODY.x1 - 0.8), Z(4.62));
 
   // 角落螺絲
   g.fillStyle = 'rgba(255,255,255,0.18)';
@@ -223,7 +227,16 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.4;
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 300);
+  // 預覽不同的下棋鏡頭用：網址加 ?cam=仰角,視野,瞄準點往後移（度、度、格），例如 ?cam=34,36,1
+  const camOverride = (() => {
+    try {
+      const v = new URLSearchParams(location.search).get('cam');
+      if (!v) return null;
+      const [elev, fov, back = 0, all = 0] = v.split(',').map(Number);
+      return { elev, fov, back, all: !!all };
+    } catch { return null; }
+  })();
+  const camera = new THREE.PerspectiveCamera(camOverride?.fov || 30, 1, 0.1, 300);
   scene.add(camera); // 前景觀眾掛在鏡頭底下，鏡頭要在場景裡才畫得出來
   const crowd = createCrowd(camera, { colors: COLORS, reducedMotion });
 
@@ -399,10 +412,15 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     theme: null,          // 主題曲狀態 themeState()；lyrics 歌詞（studio/song.js 的 THEME_LYRICS）
     lyrics: null,
     themeOn: false,       // 主題曲正在唱：16 軌全開（不看盤面），光柱、對嘴都照每一軌的音符
+    corner: null,         // corner(side) → 佔角過門的音符表（StudioAudio.cornerPlan），五線譜特效用
     fired: { chifuyu: new Array(8).fill(-1), teto: new Array(8).fill(-1) },
     hit: { chifuyu: new Float32Array(8), teto: new Float32Array(8) },
     low: 0, level: 0,
   };
+
+  // ---- 特效：落子的衝擊波和火花、佔角的五線譜（fx3d.js）
+  const fx = createFx(scene, { colors: COLORS, body: BODY, floorY: -0.75, reducedMotion });
+  let cornerFocus = false; // 搖頭燈正對著佔角的那一格，五線譜特效結束才放回去
 
   // ---- 後製：bloom 讓亮著的 pad 有光暈
   const composer = new EffectComposer(renderer);
@@ -469,7 +487,9 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
   //   play：下棋用的俯角，微微偏向輪到的那一方
   //   end ：結束時推近到勝方（平手就拉遠看全場）
   const deg = THREE.MathUtils.degToRad;
-  const PLAY = { elev: deg(42), target: new THREE.Vector3(BODY_CX, 0, BODY_CZ - 1.4) };
+  const PLAY = camOverride
+    ? { elev: deg(camOverride.elev), target: new THREE.Vector3(BODY_CX, 0, BODY_CZ - 1.4 - camOverride.back) }
+    : { elev: deg(42), target: new THREE.Vector3(BODY_CX, 0, BODY_CZ - 1.4) };
   const WIDE = { elev: deg(14), target: new THREE.Vector3(BODY_CX, 2.4, -4.2) };
   let camMode = 'wide';
   let endSide = null;
@@ -505,7 +525,7 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
       fitKey = key;
       // 下方要留給比數條，所以下緣多留一點
       fits = {
-        play: fitDist([...boardCorners, ...characters.fitPoints(PLAY.elev, { feetOnly: staging.fit === 'board' })], PLAY.elev, PLAY.target, 0.94, 0.86),
+        play: fitDist([...boardCorners, ...characters.fitPoints(PLAY.elev, { feetOnly: staging.fit === 'board' }), ...(camOverride?.all ? stage.widePoints.slice(0, 4) : [])], PLAY.elev, PLAY.target, 0.94, 0.86),
         wide: fitDist([...boardCorners, ...stage.widePoints, ...characters.fitPoints(WIDE.elev)], WIDE.elev, WIDE.target, 0.97, 0.9),
       };
     }
@@ -631,6 +651,7 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     audioIn.live = !!act;
     const th = audioIn.theme ? audioIn.theme() : null;
     audioIn.themeOn = !!th && th.phase === 'playing';
+    stage.setTheme(th);
     // LED 牆：主題曲前奏前的鋪陳就先打出歌名，唱完換回名字
     if (audioIn.lyrics && th && (th.phase === 'playing' || th.phase === 'build')) stage.setLyrics(lyricFrame(audioIn.lyrics, Math.max(0, th.pos)));
     else stage.setLyrics(null);
@@ -802,6 +823,15 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
   });
   resize();
 
+  // 貼地的薄霧：被搖頭燈照亮；棋盤（機殼上表面四角）在畫面上的範圍外面留一圈不畫
+  const haze = createHaze(scene, {
+    cx: BODY_CX,
+    floorY: -0.75,
+    colors: COLORS,
+    board: [[BODY.x0, BODY.z0], [BODY.x1, BODY.z0], [BODY.x1, BODY.z1], [BODY.x0, BODY.z1]].map(([x, z]) => new THREE.Vector3(x, 0.3, z)),
+    reducedMotion,
+  });
+
   // 畫質：一直量幀率。太慢先降解析度（每次 ×0.85，最低 0.6 倍），已經最低還是慢就關掉反光地板和灰塵、縮小陰影貼圖；
   // 很順的話慢慢升回去，但不會升回曾經太慢的那一級（免得來回跳）
   const perf = { sum: 0, n: 0, wait: 2.5 };
@@ -809,6 +839,8 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     if (quality.low) return;
     quality.low = true;
     stage.setQuality('low');
+    fx.setQuality('low');
+    haze.setQuality('low');
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.map?.dispose();
     key.shadow.map = null;
@@ -867,10 +899,13 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     if (mouse.over) setHover(pickAt(mouse.x, mouse.y));
     updateAudio(dt);
     updatePads(dt);
+    fx.update(dt);
+    if (cornerFocus && fx.busyFor <= 0) { cornerFocus = false; stage.focus(null); }
     updateLeds(dt);
     updateAmbience(dt);
     const side = activeSide();
-    stage.update(dt, clock, { activeSide: side, idle: camMode === 'wide' });
+    stage.update(dt, clock, { activeSide: side, idle: camMode === 'wide', camera });
+    haze.update(dt, camera, stage.spots, 0.9 + 0.5 * stage.themeLevel);
     characters.update(dt, clock, camera, { activeSide: side });
     crowd.update(dt, clock, { energy: audioIn.low, idle: camMode === 'wide' });
     composer.render();
@@ -906,9 +941,14 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
       }
       ui.last = -1;
       updateBalance(board, sideOf);
+      fx.clear();
+      if (cornerFocus) { cornerFocus = false; stage.focus(null); }
     },
 
-    /** 落子動畫：該 pad 按下並閃光，翻子的光從落子點一圈圈往外擴散。 */
+    /**
+     * 落子動畫：該 pad 按下並閃光，翻子的光從落子點一圈圈往外擴散，衝擊波和火花（翻越多越多）。
+     * 佔角另外有大光環、搖頭燈打向那一格、LED 牆打出 CORNER、沿兩條邊展開的五線譜（音符跟著佔角過門）。
+     */
     playMove({ idx, side, flips, board, sideOf }) {
       const nowMs = clock * 1000;
       const p = pads[idx];
@@ -923,6 +963,14 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
       ui.last = idx;
       updateBalance(board, sideOf);
       characters.act(side);
+      fx.place(idx, side, flips.length);
+      if (CORNERS.includes(idx)) {
+        // 引擎在 move 事件之後才排過門（game-core.play），所以五線譜下一格才去問音符表
+        fx.corner(idx, side, () => (audioIn.corner ? audioIn.corner(side) : null));
+        stage.focus(new THREE.Vector3(padX(idx), PAD_Y + PAD_H / 2, padZ(idx)), side);
+        stage.flashWall(side, 1.8);
+        cornerFocus = true;
+      }
     },
 
     setLegal(moves, side) {
@@ -969,15 +1017,17 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
      * 接上音樂引擎：activity() → { now, chifuyu:[8], teto:[8] }（每一軌最後一個音的 AudioContext 時間），
      * analyser() → AnalyserNode；pulse：哪幾軌出聲時讓搖頭燈閃，例 [['teto', 1]]；
      * vocal：人聲軌，出聲時那一方的立繪對嘴，例 [['chifuyu', 0]]；
-     * theme() → 主題曲狀態（StudioAudio.themeState），lyrics：主題曲歌詞，唱的時候顯示在 LED 牆上。
+     * theme() → 主題曲狀態（StudioAudio.themeState），lyrics：主題曲歌詞，唱的時候顯示在 LED 牆上；
+     * corner(side) → 佔角過門的音符表（StudioAudio.cornerPlan），佔角的五線譜照著排音符。
      */
-    attachAudio({ activity, analyser, pulse = [], vocal = [], theme, lyrics } = {}) {
+    attachAudio({ activity, analyser, pulse = [], vocal = [], theme, lyrics, corner } = {}) {
       audioIn.activity = typeof activity === 'function' ? activity : null;
       audioIn.analyser = typeof analyser === 'function' ? analyser : null;
       audioIn.pulse = pulse;
       audioIn.vocal = vocal;
       audioIn.theme = typeof theme === 'function' ? theme : null;
       audioIn.lyrics = Array.isArray(lyrics) ? lyrics : null;
+      audioIn.corner = typeof corner === 'function' ? corner : null;
     },
 
     /** 鏡頭模式：'wide'（舞台遠景）或 'play'（下棋）；會清掉結束畫面的狀態。 */
@@ -1000,7 +1050,7 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     setFocus(idx) { ui.focus = idx; },
     get hover() { return ui.hover; },
     /** 除錯用（console 可以看 renderer 狀態） */
-    get debug() { return { renderer, scene, camera, stage, composer, characters, gpu: gpuName, softwareGL, quality: { ...quality, pixelRatio: renderer.getPixelRatio() } }; },
+    get debug() { return { renderer, scene, camera, stage, composer, characters, fx, haze, gpu: gpuName, softwareGL, quality: { ...quality, pixelRatio: renderer.getPixelRatio() } }; },
     onHover(fn) { handlers.hover = fn; },
     onPick(fn) { handlers.pick = fn; },
 
@@ -1008,6 +1058,8 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
       cancelAnimationFrame(raf);
       ro.disconnect();
       stage.dispose();
+      fx.dispose();
+      haze.dispose();
       characters.dispose();
       crowd.dispose();
       renderer.dispose();

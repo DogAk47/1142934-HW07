@@ -587,7 +587,7 @@
 
   /**
    * 主題曲每一軌、每一格要做的事：play 演奏的事件、mark 只閃燈和對嘴（音檔裡已經有這個音）、
-   * loops 這一格開始播的人聲音檔 { key, from, len }（格數）。曲譜指定的音檔不存在時改成照事件演奏。
+   * loops 這一格開始播的人聲音檔 { key, from, len（格數）, gain（dB）}。曲譜指定的音檔不存在時改成照事件演奏。
    */
   const THEME_INDEX = THEME ? (() => {
     const loops = SAMPLES.loops || {};
@@ -602,7 +602,7 @@
           // pre：音檔在第一拍前就有聲音（子音），提早 ahead 格排程，在第一拍前 pre 秒開始播
           const pre = g.pre || 0;
           const ahead = pre ? Math.ceil((pre + 0.05) / STEP) : 0;
-          if (useLoop && g.at - ahead >= 0 && g.at < TSTEPS) idx[g.at - ahead].loops.push({ key: g.loop, from, len, pre, ahead });
+          if (useLoop && g.at - ahead >= 0 && g.at < TSTEPS) idx[g.at - ahead].loops.push({ key: g.loop, from, len, pre, ahead, gain: g.gain || 0 });
           for (const e of g.events) {
             const s = Math.round(e.s);
             if (s < from || s >= from + len) continue;
@@ -667,11 +667,18 @@
             if (!buf) continue;
             const src = rig.ctx.createBufferSource();
             src.buffer = buf;
-            src.connect(ch.input);
+            // 片段指定的音量（song.js 的 gain，dB）：只加在這一段音檔上，不動這一軌的推桿
+            let amp = null;
+            if (L.gain) {
+              amp = rig.ctx.createGain();
+              amp.gain.value = 10 ** (L.gain / 20);
+              amp.connect(ch.input);
+            }
+            src.connect(amp || ch.input);
             const when = L.ahead ? timeOf(i + L.ahead) - L.pre : t;
             if (Number.isFinite(L.len)) src.start(when, L.from * STEP, L.len * STEP);
             else src.start(when, L.from * STEP);
-            src.onended = () => src.disconnect();
+            src.onended = () => { src.disconnect(); if (amp) amp.disconnect(); };
             ch.loopSrc = src;
             if (!L.ahead) ch.lastNote = t; // 提早開始播的音檔，第一個音在 ahead 格後才出聲（那一格的 mark 會閃燈）
           }
@@ -953,6 +960,28 @@
     pending.push({ side, startStep, events: SONG.corner[side](chordBarAt(startStep)) });
   }
 
+  /**
+   * 佔角過門的音符表（給畫面的五線譜特效）：最近一次 onCorner 排的那段，每個音幾秒後「聽得到」。
+   * 主題曲期間過門被擋掉時，照同樣的時間算一份不出聲的（silent: true），畫面一樣有音符可排。
+   * 回傳 { silent, step（一格幾秒）, notes: [{ s, n, l, inst, v, in }] }；沒在播放回傳 null。
+   */
+  function cornerPlan(side) {
+    if (!playing || !SONG.corner[side]) return null;
+    const heard = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+    let p = null;
+    for (const q of pending) if (q.side === side && (!p || q.startStep > p.startStep)) p = q;
+    const silent = !p;
+    if (silent) {
+      const startStep = Math.ceil(nextStepAfter(ctx.currentTime) / 16) * 16;
+      p = { startStep, events: SONG.corner[side](chordBarAt(startStep)) };
+    }
+    return {
+      silent,
+      step: STEP,
+      notes: p.events.map((e) => ({ s: e.s, n: e.n, l: e.l, inst: e.inst, v: e.v, in: stepTime(origin, p.startStep + e.s, swing) - heard })),
+    };
+  }
+
   function playEnding(winner) {
     if (!playing) return Promise.resolve();
     if (ending) return ending.promise;
@@ -1112,7 +1141,7 @@
   }
 
   const api = {
-    init, start, stop, setTrackLevel, setAllLevels, onMove, onCorner, playEnding, onBeat, nextBeatTime,
+    init, start, stop, setTrackLevel, setAllLevels, onMove, onCorner, cornerPlan, playEnding, onBeat, nextBeatTime,
     setMasterVolume, setSfxVolume, getState,
     // 彩蛋：主題曲
     playTheme, themeState,

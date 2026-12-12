@@ -54,6 +54,8 @@ const audio = {
           // 主題曲：唱的時候 LED 牆換成歌詞
           theme: typeof A.themeState === 'function' ? () => A.themeState() : null,
           lyrics: A.song && A.song.theme ? A.song.theme.lyrics : null,
+          // 佔角：五線譜上的音符照過門實際演奏的音
+          corner: typeof A.cornerPlan === 'function' ? (side) => A.cornerPlan(side) : null,
         });
       }
     } catch (err) {
@@ -115,13 +117,14 @@ setInterval(() => { if (!audio.ready) onBeat(); }, 500);
 const hud = {
   /** 比數條：64 格 LED，一格一顆棋子；藍從左邊亮、紅從右邊亮，中間暗的是還沒下的格子 */
   score({ counts, turnSide }) {
-    $('count-chifuyu').textContent = counts.chifuyu;
-    $('count-teto').textContent = counts.teto;
+    // 七段顯示器：補零成兩位（後面墊著沒亮的「88」）
+    $('count-chifuyu').textContent = String(counts.chifuyu).padStart(2, '0');
+    $('count-teto').textContent = String(counts.teto).padStart(2, '0');
     $('sb-fill-chifuyu').style.width = `${(counts.chifuyu / 64) * 100}%`;
     $('sb-fill-teto').style.width = `${(counts.teto / 64) * 100}%`;
     document.body.dataset.turn = turnSide || '';
   },
-  // AI 思考時間不放在遊戲畫面上，結束時在結果視窗顯示本局最長
+  // AI 思考時間不放在遊戲畫面上，結束時在結算畫面顯示本局最長
   lastAI: null,
   aiStats(s) { hud.lastAI = s; },
   baseStatus: '',
@@ -139,6 +142,11 @@ const hud = {
 /*
  * 比數條正中央的按鈕。外圈 5 顆 LED 跟著「兩邊加起來現在開了幾軌」；第一次同時開滿 5 軌就解鎖，
  * 解鎖後到這局結束都可以按（唱完可以再按）。按下去由音樂引擎等下一個 4 小節句頭、鋪陳 2 小節後接主題曲。
+ *
+ * 引導（玩家還沒按過主題曲時）：
+ *   - 這局開的軌數創新高 → 上方跳「再開 N 軌解鎖主題曲」2 秒
+ *   - 解鎖 → 按鈕周圍一圈圈往外擴的光波（每次解鎖都有），上方「主題曲解鎖！」→ 換成常駐的「點我播主題曲 ♪」
+ *   - 按過一次就記在 localStorage，之後只留燈和光波，不再跳文字
  */
 const themeButton = (() => {
   const NEED = 5;
@@ -146,7 +154,10 @@ const themeButton = (() => {
   const ring = $('theme-ring');
   const countEl = $('theme-count');
   const tip = $('theme-tip');
-  const SEG_COLORS = ['#5fb6ff', '#7d97ff', '#9a5cff', '#d0459f', '#ff2b48']; // 藍 → 紫 → 紅
+  const waves = [...btn.querySelectorAll('.tb-wave i')];
+  const SEEN_KEY = 'othello-theme-played';
+  let seen = false;
+  try { seen = localStorage.getItem(SEEN_KEY) === '1'; } catch { /* 沒有 localStorage 就每局都提示 */ }
   const NS = 'http://www.w3.org/2000/svg';
   const R = 26.5;
   const svg = (tag, attrs) => {
@@ -154,15 +165,9 @@ const themeButton = (() => {
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
     return el;
   };
-  // 五段圓弧：pathLength 360 讓虛線的單位等於角度，每段 64°、間隔 8°，從正上方順時針排
-  const defs = svg('defs', {});
-  const grad = svg('linearGradient', { id: 'tb-grad', x1: '0', y1: '0', x2: '1', y2: '0' });
-  grad.append(svg('stop', { offset: '0', 'stop-color': '#5fb6ff' }), svg('stop', { offset: '0.5', 'stop-color': '#9a5cff' }), svg('stop', { offset: '1', 'stop-color': '#ff2b48' }));
-  defs.append(grad);
-  ring.append(defs);
-  const segs = SEG_COLORS.map((c, k) => {
+  // 五段圓弧（琥珀色 LED，顏色在 CSS）：pathLength 360 讓虛線的單位等於角度，每段 64°、間隔 8°，從正上方順時針排
+  const segs = Array.from({ length: NEED }, (_, k) => {
     const el = svg('circle', { class: 'tb-seg', cx: 30, cy: 30, r: R, pathLength: 360, 'stroke-dasharray': '64 296', transform: `rotate(${-90 + 4 + k * 72} 30 30)` });
-    el.style.setProperty('--seg', c);
     el.style.setProperty('--k', k);
     ring.append(el);
     return el;
@@ -171,8 +176,28 @@ const themeButton = (() => {
   const prog = svg('circle', { class: 'tb-prog', cx: 30, cy: 30, r: R, pathLength: 100, 'stroke-dasharray': '100 100', 'stroke-dashoffset': 100, transform: 'rotate(-90 30 30)' });
   ring.append(prog);
 
-  const st = { active: false, unlocked: false, count: 0, shown: '' };
+  const st = { active: false, unlocked: false, count: 0, best: 0, shown: '' };
   let tipTimer = 0;
+
+  /** kind：progress 進度｜unlock 解鎖（液晶反白）｜cta 常駐邀請（上下飄、可以點） */
+  function showTip(html, kind, ms = 0) {
+    clearTimeout(tipTimer);
+    tip.innerHTML = html;
+    tip.dataset.kind = kind;
+    tip.classList.remove('swap');
+    void tip.offsetWidth;
+    tip.classList.add('show', 'swap');
+    if (ms) tipTimer = setTimeout(hideTip, ms);
+  }
+  function hideTip() {
+    clearTimeout(tipTimer);
+    tip.classList.remove('show');
+  }
+  function replay(cls) {
+    btn.classList.remove(cls);
+    void btn.offsetWidth; // 重新觸發動畫
+    btn.classList.add(cls);
+  }
 
   function render() {
     const ts = audio.ready ? audio.call('themeState') : null;
@@ -201,6 +226,8 @@ const themeButton = (() => {
       btn.disabled = state !== 'ready';
       st.shown = state;
     }
+    // 不管主題曲是怎麼開始的，按鈕不能按的時候「解鎖／點我」泡泡就收掉
+    if (state !== 'ready' && (tip.dataset.kind === 'cta' || tip.dataset.kind === 'unlock') && tip.classList.contains('show')) hideTip();
     if (btn.getAttribute('aria-label') !== label) {
       btn.setAttribute('aria-label', label);
       btn.title = label;
@@ -210,21 +237,27 @@ const themeButton = (() => {
   function unlock() {
     st.unlocked = true;
     render();
-    btn.classList.remove('pop');
-    void btn.offsetWidth; // 重新觸發動畫
-    btn.classList.add('pop');
-    tip.classList.add('show');
-    clearTimeout(tipTimer);
-    tipTimer = setTimeout(() => tip.classList.remove('show'), 3200);
+    replay('pop');
+    replay('wave');
+    if (seen) { hideTip(); return; }
+    showTip('主題曲解鎖！', 'unlock');
+    tipTimer = setTimeout(() => showTip('點我播主題曲 ♪', 'cta'), 2400);
   }
 
   btn.addEventListener('click', () => {
     if (st.shown !== 'ready') return;
-    tip.classList.remove('show');
+    hideTip();
+    if (!seen) {
+      seen = true;
+      try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* 忽略 */ }
+    }
     audio.call('playTheme');
     render();
   });
-  btn.addEventListener('animationend', (e) => { if (e.animationName === 'tb-pop') btn.classList.remove('pop'); });
+  btn.addEventListener('animationend', (e) => {
+    if (e.animationName === 'tb-pop') btn.classList.remove('pop');
+    if (e.animationName === 'tb-wave' && e.target === waves.at(-1)) btn.classList.remove('wave');
+  });
   setInterval(render, 100);
 
   return {
@@ -233,19 +266,26 @@ const themeButton = (() => {
       st.active = active;
       st.unlocked = false;
       st.count = 0;
-      tip.classList.remove('show');
+      st.best = 0;
+      hideTip();
+      btn.classList.remove('wave');
       render();
     },
     /** 這局結束或離開對局：沒在唱的話按鈕變暗（正在唱的會唱完） */
     deactivate() {
       st.active = false;
-      tip.classList.remove('show');
+      hideTip();
       render();
     },
     levels(levels) {
       st.count = [...levels.chifuyu, ...levels.teto].filter((l) => l > 0).length;
-      if (st.active && !st.unlocked && st.count >= NEED) unlock();
-      else render();
+      if (st.active && !st.unlocked && st.count >= NEED) return unlock();
+      // 這局開的軌數創新高：提示還差幾軌（掉下去再爬回來不重複跳）
+      if (st.active && !st.unlocked && st.count > st.best) {
+        st.best = st.count;
+        if (!seen) showTip(`再開 <b>${NEED - st.count}</b> 軌解鎖主題曲`, 'progress', 2200);
+      }
+      render();
     },
     beat() {
       if (st.shown !== 'ready' && st.shown !== 'playing') return;
@@ -294,10 +334,14 @@ const view = {
     board.setEnding?.(winner === 'draw' ? null : winner);
     themeButton.deactivate();
     $('result').dataset.winner = winner;
-    $('result-kicker').textContent = winner === 'draw' ? 'DRAW' : humanWon ? 'YOU WIN' : 'YOU LOSE';
-    $('result-title').textContent = winner === 'draw' ? '平手' : `${SIDES[winner].name} 勝利`;
+    // 字放在勝方的對面（CSS 依 data-winner 排），平手放中間、不顯示小標
+    $('result-kicker').textContent = winner === 'draw' ? '' : humanWon ? '你贏了' : '你輸了';
+    $('result-title').innerHTML = winner === 'draw' ? '平手' : `${SIDES[winner].name}<span class="win">勝利</span>`;
+    const pad = (n) => String(n).padStart(2, '0');
     $('result-score').innerHTML =
-      `<span class="t-chifuyu">千冬 ${counts.chifuyu}</span> : <span class="t-teto">${counts.teto} テト</span>`;
+      `<span class="rs-name chifuyu">千冬</span><span class="rs-num chifuyu">${pad(counts.chifuyu)}</span>` +
+      `<span class="rs-colon" aria-label="比">:</span>` +
+      `<span class="rs-num teto">${pad(counts.teto)}</span><span class="rs-name teto">テト</span>`;
     $('result-ai').textContent = hud.lastAI ? `AI 本局最長思考 ${Math.round(hud.lastAI.maxMs)} ms（上限 1000 ms）` : '';
     const show = () => { if (token === game.token) openOverlay('result'); };
     // 先讓鏡頭拉遠、燈光秀跑一下再跳出結果（3D 版約 3 秒，平面版 1.2 秒）
@@ -319,7 +363,7 @@ board.onPick((idx) => { game.humanMove(idx); });
 
 // 鍵盤：方向鍵在可下的位置之間移動，Enter / 空白鍵落子
 document.addEventListener('keydown', (e) => {
-  if (!$('setup').classList.contains('hidden') || !$('result').classList.contains('hidden')) return;
+  if (overlayOpen) return;
   const moves = legalNow(); // 不是玩家回合時會是空的
   if (!moves.length) return;
   const dirs = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 };
@@ -357,22 +401,23 @@ function legalNow() {
 
 // ------------------------------------------------------------------ 開始 / 結束畫面
 
-// 一次只開一個對話框：打開時把焦點放在主要按鈕，Tab 只在對話框裡循環
+// 一次只開一個對話框：打開時把焦點放在主要按鈕（或指定的按鈕），Tab 只在對話框裡循環
+const OVERLAYS = ['setup', 'credits', 'result'];
 let overlayOpen = null;
-function openOverlay(id) {
-  for (const o of ['setup', 'result']) $(o).classList.toggle('hidden', o !== id);
+function openOverlay(id, focusEl) {
+  for (const o of OVERLAYS) $(o).classList.toggle('hidden', o !== id);
   overlayOpen = id;
-  const primary = $(id).querySelector('.btn.primary');
-  requestAnimationFrame(() => primary && primary.focus());
+  const target = focusEl || $(id).querySelector('.btn.primary');
+  requestAnimationFrame(() => target && target.focus());
 }
 function closeOverlays() {
-  $('setup').classList.add('hidden');
-  $('result').classList.add('hidden');
+  for (const o of OVERLAYS) $(o).classList.add('hidden');
   overlayOpen = null;
 }
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && overlayOpen === 'credits') { e.preventDefault(); openOverlay('setup', $('btn-credits')); return; }
   if (e.key !== 'Tab' || !overlayOpen) return;
-  const items = [...$(overlayOpen).querySelectorAll('button, input')].filter((el) => !el.disabled && el.offsetParent);
+  const items = [...$(overlayOpen).querySelectorAll('button, input, a[href]')].filter((el) => !el.disabled && el.offsetParent);
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1];
   if (!$(overlayOpen).contains(document.activeElement)) { e.preventDefault(); first.focus(); }
@@ -414,20 +459,26 @@ function openSetup() {
 }
 $('btn-change').addEventListener('click', openSetup);
 $('btn-new').addEventListener('click', openSetup);
+// 製作名單：從開始畫面進去，返回時焦點回到「製作名單」鍵
+$('btn-credits').addEventListener('click', () => openOverlay('credits'));
+$('btn-credits-back').addEventListener('click', () => openOverlay('setup', $('btn-credits')));
 
 // 開始前先擺出初始棋盤
 view.reset({ board: game.state.board, sideOf: game.state.sideOf });
 view.levels({ chifuyu: [0, 0, 0, 0, 0, 0, 0, 0], teto: [0, 0, 0, 0, 0, 0, 0, 0] });
 hud.score({ counts: { chifuyu: 2, teto: 2 }, turnSide: null });
-// 比數條頭像：有角色頭像圖就換上
+// 比數條和角色鍵的頭像：有角色頭像圖就換上（沒有就留著「千」「テ」字）
 for (const side of ['chifuyu', 'teto']) {
   if (ART[side].icon) {
     const el = $('icon-' + side);
     el.textContent = '';
     el.style.backgroundImage = `url(${ART[side].icon})`;
+    const face = document.querySelector(`.pick-card[data-side="${side}"] .pick-face`);
+    face.textContent = '';
+    face.style.setProperty('--face', `url(${ART[side].icon})`);
   }
 }
 openOverlay('setup');
 
 // 除錯用（瀏覽器 console 可以看狀態）
-window.__othello = { game, board, ai, SIDES };
+window.__othello = { game, board, ai, SIDES, themeButton, view };
