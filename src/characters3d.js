@@ -3,25 +3,14 @@
  * 千冬站左邊、テト站右邊。跟著拍子點頭，落子時換表演姿勢跳一下，
  * 結束時勝方擺勝利姿勢、敗方擺失敗姿勢。還沒有立繪時用全息剪影佔位。
  *
- * 待機圖上的小動畫（做法參考 Keshin2D／PuruPuru，程式自己寫）：
- * - 眨眼：閉眼小塊疊在臉上，隨機間隔，偶爾連眨兩下。
- * - 對嘴：自己那邊的人聲軌每出一個音，張嘴小塊就打開一下。
- * - テト的雙鑽頭：把頭兩側那塊網格往外彎，像彈簧一樣跟著拍子和跳躍晃。
+ * 待機時使用兩份展示頁的分層角色，落子、選角和勝敗沿用專用姿勢。
  */
 import * as THREE from 'three';
+import { createIdleActor, portraitSlot } from './idle-actor.js';
 import { ART, FLIP, LAYOUT, POSES } from './character-art.js';
 
 const FLOOR_Y = -0.75;
 const BASE_HEIGHT = 5.4; // 原圖整張畫布的高度（世界單位，放大倍率 1 時）；角色本身約佔 98%
-
-/**
- * テト雙鑽頭的範圍（teto-idle.png 原圖座標 [x0, 頂端（支點）y, x1, 底端 y]）。
- * 換了待機圖要重新量；量不準的話臉頰邊緣會跟著彎。
- */
-const DRILLS = {
-  teto: [[285, 150, 392, 352], [604, 150, 705, 352]],
-};
-const DRILL_FEATHER = 12; // 範圍邊緣漸變（原圖 px）
 
 /** 全息剪影：戴耳機的 DJ 輪廓，掃描線 + 角色色描邊。 */
 function placeholderTexture(color, side) {
@@ -97,26 +86,86 @@ function placeholderTexture(color, side) {
   return t;
 }
 
-/** 把 テト鑽頭的彎曲加進立繪材質的頂點著色器 */
-function addDrillDeform(mat, uniforms) {
+// 白衣和皮膚的亮部柔和地收在舞台泛光門檻（0.72）以下。
+function softenHighlights(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    float y = luminance(outgoingLight);
+    if (y > 0.56) {
+      float excess = y - 0.56;
+      outgoingLight *= (0.56 + 0.16 * excess / (0.16 + excess)) / y;
+    }
+    #include <opaque_fragment>`);
+}
+
+/** 光只沿著朝向舞台燈的外輪廓和下半身打進來。 */
+function configureSprite(mat, uniforms) {
   mat.onBeforeCompile = (shader) => {
+    softenHighlights(shader);
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
+    shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform vec4 uDrillRect[2];   // uv：u0, 支點 v, u1, 底端 v
-        uniform vec2 uDrillShear;     // 每往下 1 個 v，x 移多少（plane 本地單位）
-        uniform vec2 uDrillFeather;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        for (int i = 0; i < 2; i++) {
-          vec4 r = uDrillRect[i];
-          float wx = smoothstep(r.x - uDrillFeather.x, r.x + uDrillFeather.x, uv.x)
-                   * (1.0 - smoothstep(r.z - uDrillFeather.x, r.z + uDrillFeather.x, uv.x));
-          float dv = clamp(r.y - uv.y, 0.0, r.y - r.w);
-          float wy = smoothstep(0.0, 1.0, clamp((uv.y - (r.w - uDrillFeather.y)) / uDrillFeather.y, 0.0, 1.0));
-          transformed.x += uDrillShear[i] * dv * wx * wy;
-        }`);
+        uniform vec2 uRimStep;
+        uniform vec3 uRimLight;`)
+      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+        // 往斜上方取兩次透明度，分出窄的亮邊與內側柔光。
+        float nearA = texture2D(map, vMapUv + uRimStep).a;
+        float farA = texture2D(map, vMapUv + uRimStep * 2.8).a;
+        float rim = max(0.0, diffuseColor.a - (0.72 * nearA + 0.28 * farA));
+        float bounce = 1.0 - smoothstep(0.0, 0.50, vMapUv.y);
+        vec3 room = 1.0 - min(diffuseColor.rgb, vec3(1.0));
+        diffuseColor.rgb += room * uRimLight * (rim + bounce * 0.055);`);
   };
 }
+
+// 共用同一張姿勢貼圖。uSole 是鞋底在裁切貼圖中的 v，uLift 是跳起高度佔全身的比例。
+function floorMaterial(uniforms, fragmentShader) {
+  return new THREE.ShaderMaterial({
+    uniforms, transparent: true, depthWrite: false, toneMapped: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vLocal;
+      void main() {
+        vLocal = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uPose;
+      uniform float uSole;
+      uniform float uLift;
+      varying vec2 vLocal;
+    ` + fragmentShader,
+  });
+}
+
+// 沿著兩隻鞋底取樣 alpha，換姿勢、站距或左右翻轉時，接觸陰影都跟著鞋走。
+const contactShader = /* glsl */ `
+  uniform vec2 uFrame; // 水平中心、寬度，單位為角色身高
+  void main() {
+    vec2 p = vLocal;
+    float u = (p.x - uFrame.x) / uFrame.y + 0.5;
+    float lod = log2(float(textureSize(uPose, 0).y) * 0.022);
+    float sole = textureLod(uPose, vec2(u, uSole + 0.016), lod).a;
+    sole *= 1.0 - smoothstep(0.48, 0.55, abs(u - 0.5));
+    float lift = smoothstep(0.0, 0.07, uLift);
+    vec2 d = (p + vec2(0.0, 0.014)) / (vec2(0.175, 0.069) * (1.0 + 0.16 * lift));
+    float ambient = 0.58 * exp(-dot(d,d)) * (1.0 - 0.48 * lift);
+    float z = (p.y - 0.003) / (0.015 + 0.046 * lift);
+    float contact = 0.96 * sole * exp(-z*z - 54.0 * uLift);
+    float shade = 1.0 - (1.0 - contact) * (1.0 - ambient);
+    gl_FragColor = vec4(0.001, 0.001, 0.003, shade);
+  }`;
+
+// 霧面地板只映出腳邊的一段。離地越高，取越模糊的 mip，倒影也越淡。
+const reflectionShader = /* glsl */ `
+  uniform vec3 uTint;
+  void main() {
+    float h = vLocal.y - uSole + uLift;
+    if (h <= 0.0 || h >= 0.32) discard;
+    vec2 uv = vLocal + vec2(0.5, 0.0);
+    float lod = log2(float(textureSize(uPose, 0).y) * (0.005 + h * 0.15));
+    vec4 reflected = textureLod(uPose, uv, lod);
+    float fade = (1.0 - smoothstep(0.0, 0.32, h)) * exp(-5.0 * h);
+    gl_FragColor = vec4(reflected.rgb * uTint, reflected.a * fade * 0.22);
+  }`;
 
 /**
  * @param {THREE.Scene} scene
@@ -135,17 +184,18 @@ export function createCharacters(scene, { center, colors, glowMap, reducedMotion
   const OFFSET_X = staging?.offsetX ?? 7.7;
   const STAND_Z = staging?.standZ ?? -2.4;
   const loader = new THREE.TextureLoader();
-  // 立繪用細分過的平面，鑽頭那塊才彎得動；倒影很淡，用一格的就好
-  const spriteGeo = new THREE.PlaneGeometry(1, 1, 40, 100);
+  let disposed = false;
+  const spriteGeo = new THREE.PlaneGeometry(1, 1);
   spriteGeo.translate(0, 0.5, 0); // 原點在腳底
-  const planeGeo = new THREE.PlaneGeometry(1, 1);
-  planeGeo.translate(0, 0.5, 0);
+  const planeGeo = new THREE.PlaneGeometry(1, 0.36);
+  planeGeo.translate(0, 0.18, 0);
   const glowGeo = new THREE.PlaneGeometry(1, 1);
   glowGeo.translate(0, 0.5, 0);
-  const shadowGeo = new THREE.PlaneGeometry(1, 1);
-  const patchGeo = new THREE.PlaneGeometry(1, 1);
-  const disposables = [spriteGeo, planeGeo, glowGeo, shadowGeo, patchGeo];
+  const shadowGeo = new THREE.PlaneGeometry(0.8, 0.4);
+  const disposables = [spriteGeo, planeGeo, glowGeo, shadowGeo];
   const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
+  const spill = new THREE.Color();
 
   const chars = {};
   for (const side of ['chifuyu', 'teto']) {
@@ -159,15 +209,12 @@ export function createCharacters(scene, { center, colors, glowMap, reducedMotion
     const mat = new THREE.MeshBasicMaterial({
       map: placeholder, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, toneMapped: false,
     });
-    const drill = {
-      uDrillRect: { value: [new THREE.Vector4(), new THREE.Vector4()] },
-      uDrillShear: { value: new THREE.Vector2() },
-      uDrillFeather: { value: new THREE.Vector2(0.01, 0.01) },
-    };
-    addDrillDeform(mat, drill);
+    const rim = { uRimLight: { value: new THREE.Color() }, uRimStep: { value: new THREE.Vector2() } };
+    configureSprite(mat, rim);
     disposables.push(mat);
     const sprite = new THREE.Mesh(spriteGeo, mat);
-    sprite.renderOrder = 2;
+    // 先畫地板光斑、薄霧和光柱，再畫陰影、倒影與立繪，避免白色光柱洗掉臉和鞋底。
+    sprite.renderOrder = 4;
 
     // 背後的光暈（輪到他時比較亮）
     const glowMat = new THREE.MeshBasicMaterial({
@@ -178,24 +225,23 @@ export function createCharacters(scene, { center, colors, glowMap, reducedMotion
     const glow = new THREE.Mesh(glowGeo, glowMat);
     glow.renderOrder = 1;
 
-    // 腳下的影子
-    const shadowMat = new THREE.MeshBasicMaterial({
-      map: glowMap, color: '#000000', transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false,
-    });
+    const ground = {
+      uPose: { value: placeholder }, uSole: { value: 0 }, uLift: { value: 0 },
+      uFrame: { value: new THREE.Vector2(0, placeholder.image.width / placeholder.image.height) },
+      uTint: { value: new THREE.Color() },
+    };
+    const shadowMat = floorMaterial(ground, contactShader);
     disposables.push(shadowMat);
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
-    shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.02;
-    shadow.scale.set(2.6, 1.1, 1);
+    shadow.renderOrder = 3.1;
 
     group.add(shadow, glow, sprite);
 
-    // 地板上的倒影：放進倒影群組，位置、朝向和本體一樣
-    const reflMat = new THREE.MeshBasicMaterial({
-      map: placeholder, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, toneMapped: false,
-    });
+    const reflMat = floorMaterial(ground, reflectionShader);
     disposables.push(reflMat);
     const refl = new THREE.Mesh(planeGeo, reflMat);
+    refl.renderOrder = 3.2;
     reflectionParent?.add(refl);
 
     const layout = LAYOUT.sides?.[side];
@@ -204,15 +250,12 @@ export function createCharacters(scene, { center, colors, glowMap, reducedMotion
     const anchorX = idleRect ? (idleRect[0] + idleRect[2]) / 2 : 0; // 待機圖的中線對準站位
 
     const c = {
-      side, pos, group, sprite, refl, reflMat, mat, glow, glowMat, shadow, drill,
+      side, pos, group, sprite, refl, mat, glow, glowMat, shadow, rim, ground,
       // 每個姿勢：貼圖和在舞台上的大小、位移（世界單位，腳底為原點）
       poses: { idle: { tex: placeholder, w: HEIGHT * placeholder.image.width / placeholder.image.height, h: HEIGHT, ox: 0, oy: 0, real: false } },
-      patches: {},
-      beat: 0, hopY: 0, hopV: 0, actTimer: 0, mood: null, dim: 1,
+      actor: null, animated: null,
+      beat: 0, hopY: 0, hopV: 0, actTimer: 0, pickTimer: 0, mood: null, dim: 1,
       phase: side === 'chifuyu' ? 0 : 1.7,
-      blinkT: 1 + Math.random() * 2, blinkSeq: [], eyesClosed: false,
-      mouthOpen: false, mouthT: 0, mouthPending: false,
-      flare: 0, flareV: 0,
     };
     chars[side] = c;
 
@@ -229,6 +272,7 @@ export function createCharacters(scene, { center, colors, glowMap, reducedMotion
       const url = ART[side][pose];
       if (!url) continue;
       loader.load(url, (tex) => {
+        if (disposed) { tex.dispose(); return; }
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 8;
         disposables.push(tex);
@@ -237,168 +281,125 @@ export function createCharacters(scene, { center, colors, glowMap, reducedMotion
           : { w: HEIGHT * tex.image.width / tex.image.height, h: HEIGHT, ox: 0, oy: 0 };
         c.poses[pose] = { tex, ...frame, real: true };
         if (pose === 'idle') {
-          setupDrills(c, side, layout);
           onResize?.();
         }
       });
     }
 
-    // 閉眼、張嘴：疊在待機圖臉上的小塊（sprite 的子物件，跟著縮放和點頭）
-    for (const kind of ['blink', 'mouth']) {
-      const url = ART[side][kind];
-      const rect = layout?.patches?.[kind];
-      if (!url || !rect || !idleRect) continue;
-      const pm = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-      disposables.push(pm);
-      const mesh = new THREE.Mesh(patchGeo, pm);
-      const [x0, y0, x1, y1] = idleRect;
-      mesh.position.set(((rect[0] + rect[2]) / 2 - x0) / (x1 - x0) - 0.5, (y1 - (rect[1] + rect[3]) / 2) / (y1 - y0), 0.01);
-      mesh.scale.set((rect[2] - rect[0]) / (x1 - x0), (rect[3] - rect[1]) / (y1 - y0), 1);
-      mesh.renderOrder = 3;
-      mesh.visible = false;
-      sprite.add(mesh);
-      c.patches[kind] = mesh;
-      loader.load(url, (tex) => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 8;
-        disposables.push(tex);
-        pm.map = tex;
-        pm.needsUpdate = true;
-      });
-    }
-  }
-
-  /** 鑽頭範圍換算成待機圖的 uv */
-  function setupDrills(c, side, layout) {
-    const rects = DRILLS[side];
-    const idle = layout?.poses?.idle;
-    if (!rects || !idle) return;
-    const [x0, y0, x1, y1] = idle;
-    const W = x1 - x0, H = y1 - y0;
-    rects.forEach(([a, top, b, bottom], i) => {
-      c.drill.uDrillRect.value[i].set((a - x0) / W, (y1 - top) / H, (b - x0) / W, (y1 - bottom) / H);
-    });
-    c.drill.uDrillFeather.value.set(DRILL_FEATHER / W, (DRILL_FEATHER * 2) / H);
-    c.drillRatio = H / W; // 旋轉角 → plane 本地單位的剪切量
+    // 載入過程仍顯示現有 WebP，完成後只切換待機貼圖，不改相機框景和站位。
+    const density = window.innerHeight * (window.devicePixelRatio || 1) >= 900 ? .75 : .5;
+    createIdleActor(side, reducedMotion, density).then((actor) => {
+      if (disposed) { actor.dispose(); return; }
+      const tex = new THREE.CanvasTexture(actor.canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      disposables.push(tex, actor);
+      c.actor = actor;
+      c.animated = { tex, ...frameOf(actor.rect) };
+      portraitSlot(side)?.append(actor.canvas);
+    }).catch((error) => console.warn('待機動畫載入失敗，沿用靜態立繪', side, error));
   }
 
   function poseFor(c) {
+    if (c.pickTimer > 0) return c.poses[c.side === 'teto' ? 'win' : 'act'] || c.poses.idle;
     if (c.actTimer > 0 && c.poses.act) return c.poses.act;
     if (c.mood === 'win' && c.poses.win) return c.poses.win;
     if (c.mood === 'lose' && c.poses.lose) return c.poses.lose;
-    return c.poses.idle;
+    return c.animated || c.poses.idle;
   }
 
-  /** 眨眼：等一段隨機時間，然後照 blinkSeq 一步一步開關眼睛 */
-  function updateBlink(c, dt) {
-    c.blinkT -= dt;
-    if (c.blinkT > 0) return;
-    if (c.blinkSeq.length) {
-      const [closed, dur] = c.blinkSeq.shift();
-      c.eyesClosed = closed;
-      c.blinkT = dur;
-    } else {
-      c.eyesClosed = false;
-      c.blinkT = 1.8 + Math.random() * 3.6;
-      c.blinkSeq = Math.random() < 0.2 ? [[true, 0.1], [false, 0.08], [true, 0.11]] : [[true, 0.12]];
+  // 和舞台薄霧共用光斑的位置、顏色與強度。限制多盞燈集中在勝方時的總亮度。
+  function lightCharacter(c, spots, themeLevel) {
+    spill.setScalar(0);
+    let total = 0;
+    for (const spot of spots) {
+      const k = spot.k * Math.exp(-c.pos.distanceToSquared(spot.pos) / 8);
+      spill.r += spot.color.r * k;
+      spill.g += spot.color.g * k;
+      spill.b += spot.color.b * k;
+      total += k;
     }
+    spill.multiplyScalar(1 / (0.4 + total));
+    const color = colors[c.side];
+    const light = c.rim.uRimLight.value;
+    light.copy(color).multiplyScalar(0.30 + 0.12 * themeLevel).addScalar(0.045);
+    light.add(spill.multiplyScalar(0.46)).multiplyScalar(c.dim);
+    // 白色主光保留原本的膚色，僅帶少量環境色。
+    c.mat.color.copy(light).multiplyScalar(0.19).addScalar(0.94 * c.dim);
+    c.ground.uTint.value.copy(color).multiplyScalar(0.28).addScalar(0.56).multiply(c.mat.color);
   }
 
-  /** 對嘴：一個音張開 0.16 秒，至少閉 0.05 秒才會再張開（快的句子才看得出一個一個字） */
-  function updateMouth(c, dt) {
-    c.mouthT -= dt;
-    if (c.mouthT > 0) return;
-    if (c.mouthOpen) {
-      c.mouthOpen = false;
-      c.mouthT = 0.05;
-    } else if (c.mouthPending) {
-      c.mouthPending = false;
-      c.mouthOpen = true;
-      c.mouthT = 0.16;
-    }
-  }
-
-  function update(dt, clock, camera, { activeSide }) {
+  function update(dt, clock, camera, { activeSide, spots, themeLevel, selecting, pointer }) {
     right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    const yaw = Math.atan2(-right.z, right.x);
     for (const c of Object.values(chars)) {
       // 跳躍（落子、勝利時）
-      const wasUp = c.hopY > 0;
       c.hopV -= 30 * dt;
       c.hopY = Math.max(0, c.hopY + c.hopV * dt);
-      if (c.hopY === 0 && c.hopV < 0) {
-        if (wasUp) c.flareV -= 1.4 * Math.min(1, -c.hopV / 6); // 落地時鑽頭往內甩
-        c.hopV = 0;
-      }
+      if (c.hopY === 0 && c.hopV < 0) c.hopV = 0;
       c.actTimer = Math.max(0, c.actTimer - dt);
+      c.pickTimer = Math.max(0, c.pickTimer - dt);
 
-      // 跟拍子點頭：壓扁一下再彈回
+      // 骨架已經包含呼吸和點頭，僅對其他姿勢沿用原有彈跳縮放。
       const b = reducedMotion ? 0 : c.beat;
       const sway = reducedMotion ? 0 : Math.sin(clock * 2.1 + c.phase) * 0.025;
-      const sy = 1 - 0.055 * b + sway;
-      const sx = 1 + 0.035 * b;
-      const flip = FLIP[c.side] ? -1 : 1;
       const f = poseFor(c);
+      if (c.actor?.update(dt, pointer, selecting)) c.animated.tex.needsUpdate = true;
+      const sy = f === c.animated ? 1 : 1 - 0.055 * b + sway;
+      const sx = f === c.animated ? 1 : 1 + 0.035 * b;
+      const flip = FLIP[c.side] ? -1 : 1;
       c.sprite.scale.set(f.w * sx * flip, f.h * sy, 1);
-      c.sprite.position.copy(right).multiplyScalar(f.ox * sx * flip);
-      c.sprite.position.y += c.hopY + f.oy;
+      c.sprite.position.copy(right).multiplyScalar(f.ox * sx * flip).addScaledVector(up, f.oy * sy);
+      c.sprite.position.y += c.hopY;
       c.beat *= Math.exp(-dt * 7);
 
       if (c.mat.map !== f.tex) {
         c.mat.map = f.tex;
-        c.mat.needsUpdate = true;
-        c.reflMat.map = f.tex;
-        c.reflMat.needsUpdate = true;
-      }
-
-      // 臉上的小塊只在待機圖上
-      const onIdle = f === c.poses.idle && f.real;
-      updateBlink(c, dt);
-      updateMouth(c, dt);
-      if (c.patches.blink) c.patches.blink.visible = onIdle && c.eyesClosed && !!c.patches.blink.material.map;
-      // 兩塊只在羽化的外圈有一點重疊（那圈和待機圖一樣），可以同時出現
-      if (c.patches.mouth) c.patches.mouth.visible = onIdle && c.mouthOpen && !!c.patches.mouth.material.map;
-
-      // 鑽頭：彈簧（往外甩 flare）＋慢慢左右晃（sway）
-      if (c.drillRatio && !reducedMotion) {
-        const acc = -150 * c.flare - 7 * c.flareV;
-        c.flareV += acc * dt;
-        c.flare = THREE.MathUtils.clamp(c.flare + c.flareV * dt, -0.14, 0.14);
-        const swing = Math.sin(clock * 1.4 + c.phase) * 0.035 + Math.sin(clock * 2.3) * 0.012;
-        const amt = onIdle ? 1 : 0;
-        c.drill.uDrillShear.value.set((swing - c.flare) * c.drillRatio * amt, (swing + c.flare) * c.drillRatio * amt);
-      } else {
-        c.drill.uDrillShear.value.set(0, 0);
+        c.ground.uPose.value = f.tex;
+        c.ground.uSole.value = -f.oy / f.h;
+        c.ground.uFrame.value.set(f.ox / HEIGHT, f.w / HEIGHT);
+        const out = c.side === 'chifuyu' ? -1 : 1;
+        c.rim.uRimStep.value.set(out * flip * 0.0045 * f.h / f.w, 0.0035);
       }
 
       // 正對鏡頭
       c.sprite.quaternion.copy(camera.quaternion);
       c.glow.quaternion.copy(camera.quaternion);
-      c.refl.position.copy(c.pos).add(c.sprite.position);
-      c.refl.quaternion.copy(camera.quaternion);
+      // 鞋底是三者共用的支點。倒影只跟鏡頭左右轉，若連俯角一起鏡射，45° 時會壓成一條線。
+      c.ground.uLift.value = c.hopY / HEIGHT;
+      c.shadow.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ');
+      c.shadow.scale.set(HEIGHT * sx * flip, HEIGHT, 1);
+      c.refl.position.copy(c.pos).addScaledVector(right, f.ox * sx * flip);
+      c.refl.position.y += c.hopY + f.oy * sy;
+      c.refl.rotation.y = yaw;
       c.refl.scale.copy(c.sprite.scale);
 
       // 敗方變暗、輪到誰誰的光暈比較亮
       // 敗方很暗；下棋時沒輪到的那一方稍微暗一點（當作輪到誰的提示）
-      const goalDim = c.mood === 'lose' ? 0.45 : !c.mood && activeSide && c.side !== activeSide ? 0.75 : 1;
-      c.dim += (goalDim - c.dim) * (1 - Math.exp(-dt * 3));
-      c.mat.color.setScalar(c.dim);
-      c.reflMat.color.setScalar(c.dim);
-      for (const p of Object.values(c.patches)) p.material.color.setScalar(c.dim);
+      const waiting = !c.mood && activeSide && c.side !== activeSide;
+      const goalDim = c.mood === 'lose' ? 0.45 : waiting ? (selecting ? 0.46 : 0.75) : 1;
+      c.dim += (goalDim - c.dim) * (1 - Math.exp(-dt * (selecting ? 7 : 3)));
+      lightCharacter(c, spots, themeLevel);
       const lit = c.mood === 'win' ? 0.45 : c.side === activeSide ? 0.32 : 0.14;
       c.glowMat.opacity += ((lit + b * 0.08) * glowK - c.glowMat.opacity) * (1 - Math.exp(-dt * 5));
       const idle = c.poses.idle;
       c.glow.scale.set(idle.w * 1.9, idle.h * 1.15, 1);
       c.glow.position.y = c.hopY - idle.h * 0.05;
-      c.shadow.material.opacity = 0.7 * (1 - Math.min(0.6, c.hopY / 1.5));
     }
   }
 
   return {
     update,
+    // 選角時千冬指向機台，テト比 V。沿用現有姿勢，站在原地，不觸發落子或勝利特效。
+    select(side) {
+      for (const c of Object.values(chars)) {
+        c.pickTimer = !reducedMotion && c.side === side ? 1.15 : 0;
+      }
+    },
     beat() {
       for (const c of Object.values(chars)) {
         c.beat = 1;
-        c.flareV += 0.5;
+        c.actor?.beat();
         if (c.mood === 'win' && !reducedMotion) c.hopV = 6;
       }
     },
@@ -407,14 +408,10 @@ export function createCharacters(scene, { center, colors, glowMap, reducedMotion
       const c = chars[side];
       if (!c) return;
       c.actTimer = 0.5;
-      if (!reducedMotion) { c.hopV = 5.5; c.flareV += 1.2; }
+      if (!reducedMotion) c.hopV = 5.5;
     },
     /** 這一方的人聲軌出了一個音：張嘴一下 */
-    sing(side) {
-      const c = chars[side];
-      if (!c) return;
-      if (!c.mouthOpen && c.mouthT <= 0) { c.mouthOpen = true; c.mouthT = 0.16; } else c.mouthPending = true;
-    },
+    sing(side) { chars[side]?.actor?.sing(); },
     /** winner：'chifuyu' | 'teto' | null（平手）；undefined 回到遊戲中 */
     setEnding(winner) {
       for (const c of Object.values(chars)) {
@@ -448,6 +445,6 @@ export function createCharacters(scene, { center, colors, glowMap, reducedMotion
     },
     /** 除錯用：兩個角色的內部狀態 */
     get debug() { return chars; },
-    dispose() { disposables.forEach((d) => d.dispose()); },
+    dispose() { disposed = true; disposables.forEach((d) => d.dispose()); },
   };
 }

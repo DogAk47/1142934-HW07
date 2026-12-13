@@ -506,6 +506,10 @@ body[data-turn="teto"] .sb-icon.teto {
   border-bottom: 0;
 }
 .tb-tip.show { opacity: 1; transform: translate(-50%, 0); }
+/* 較矮的視窗把提示貼近播放鍵，避開第八排 pad。 */
+@media (max-height: 800px) {
+  .tb-tip { bottom: calc(100% + 9px); padding: 2px 8px; }
+}
 .tb-tip.swap { animation: tb-tip-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes tb-tip-in { from { scale: 0.85; } }
 .tb-tip b { font-weight: 400; color: #fff4dc; text-shadow: 0 0 8px var(--amber); }
@@ -518,10 +522,37 @@ body[data-turn="teto"] .sb-icon.teto {
 
 /* ---------------------------------------------------------------- 平面備援棋盤 */
 
+.board-2d .deck {
+  container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  padding-bottom: 76px;
+  background: radial-gradient(ellipse at 15% 48%, #0d2340, transparent 34%),
+              radial-gradient(ellipse at 85% 48%, #351220, transparent 34%);
+}
+.flat-performer {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template: 100% / 100%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  pointer-events: none;
+  padding: 3% 0;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse 43% 4% at 50% 94%, #0009, transparent);
+}
+.flat-performer.teto { grid-column: 3; }
+.flat-performer > * { grid-area: 1 / 1; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+.flat-performer.dim { filter: brightness(.6); }
+.flat-performer.animated:not(.posed) img, .flat-performer.posed canvas,
+.picking .flat-performer, .picking .flat-board { visibility: hidden; }
 .flat-board {
-  --cell: min(calc((100vh - 240px) / 9.4), calc((100vw - 120px) / 9.4), 64px);
-  position: absolute;
-  inset: 0;
+  --cell: min(calc((100cqh - 50px) / 9), calc((64cqw - 30px) / 9), 64px);
+  grid-area: 1 / 2;
   margin: auto;
   width: calc(var(--cell) * 9 + 30px);
   height: calc(var(--cell) * 9 + 30px);
@@ -539,25 +570,31 @@ body[data-turn="teto"] .sb-icon.teto {
 .flat-leds.left { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(8, 1fr); }
 
 .flat-led {
-  margin: auto;
-  width: 60%;
-  aspect-ratio: 1;
-  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  font-weight: 800;
-  color: #555b70;
-  background: #22252f;
+  gap: calc(0.07 * var(--cell));
+  font-size: clamp(10px, calc(0.26 * var(--cell)), 14px);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.flat-led.chifuyu { --lamp: var(--c-chifuyu); color: #94adc6; flex-direction: column; }
+.flat-led.teto { --lamp: var(--c-teto); color: #be999f; }
+.flat-led::after {
+  content: "";
+  width: calc(0.23 * var(--cell));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lamp) 22%, #07080c);
+  box-shadow: 0 0 0 2px #08090c;
   transition: transform 0.1s;
 }
 
-.flat-led.chifuyu.on { background: var(--c-chifuyu); color: #0b1a2a; box-shadow: 0 0 6px var(--c-chifuyu); }
-.flat-led.teto.on { background: var(--c-teto); color: #fff; box-shadow: 0 0 6px var(--c-teto); }
-.flat-led.beat { transform: scale(1.18); }
-.flat-led.will-on { outline: 2px dashed var(--accent); }
-.flat-led.will-off { opacity: 0.45; }
+.flat-led.on::after { background: var(--lamp); box-shadow: 0 0 8px var(--lamp); }
+.flat-led.beat::after { transform: scale(1.18); }
+.flat-led.will-on::after { outline: 2px dashed var(--accent); }
+.flat-led.will-off::after { opacity: 0.45; }
 
 .flat-grid {
   grid-column: 2;
@@ -573,14 +610,22 @@ body[data-turn="teto"] .sb-icon.teto {
 .flat-pad {
   border: none;
   border-radius: 7px;
-  background: #262a36;
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.35);
+  background: #242834;
+  box-shadow: inset 0 1px 1px #363b49, inset 0 -3px 0 #151721;
   cursor: default;
   transition: background 0.15s, box-shadow 0.15s;
 }
 
-.flat-pad.legal { cursor: pointer; box-shadow: inset 0 0 0 2px var(--hint); }
-.flat-pad.legal:hover, .flat-pad.legal:focus-visible { background: color-mix(in srgb, var(--hint) 40%, #262a36); outline: none; }
+.flat-pad.legal {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--hint) 36%, #171922);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.26);
+}
+.flat-pad.legal:hover, .flat-pad.legal:focus-visible {
+  background: color-mix(in srgb, var(--hint) 62%, #171922);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--hint) 35%, transparent);
+  outline: none;
+}
 .flat-pad.chifuyu { background: var(--c-chifuyu); box-shadow: 0 0 7px var(--c-chifuyu); }
 .flat-pad.teto { background: var(--c-teto); box-shadow: 0 0 7px var(--c-teto); }
 .flat-pad.last { outline: 2px solid #fff; outline-offset: -4px; }
@@ -631,96 +676,103 @@ body[data-turn="teto"] .sb-icon.teto {
   text-shadow: 0 0 8px rgba(255, 179, 64, 0.5);
 }
 
-/* 開始畫面：上面液晶窗＋製作名單鍵；左邊兩顆角色鍵，右邊先後手開關、音量推桿，開始鍵貼齊角色鍵底部 */
-.setup { width: 736px; }
-.setup-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 18px; margin-bottom: 26px; }
-.setup-head .lcd-title { margin: 0; }
+/* 選角時把舞台讓給兩位角色，原本的對局資訊保持原位，不影響畫布大小。 */
+.picking :is(.status, #btn-new, .scorebar) { visibility: hidden; }
+#setup {
+  background: linear-gradient(to bottom, transparent 9%, rgba(4, 5, 10, 0.06) 42%, rgba(4, 5, 10, 0.52) 85%, #08090e);
+  overflow-y: auto;
+}
+.setup {
+  width: 100%;
+  min-height: 100%;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 26px clamp(16px, 3vh, 36px);
+  gap: 20px;
+}
+.setup-head { display: grid; width: 100%; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.setup-head .lcd-title { grid-column: 2; margin: 0; min-width: 280px; text-align: center; }
+.setup-head .btn { justify-self: end; }
 .setup-body {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 30px;
-  align-items: start;
+  width: min(100%, max(1120px, 72vw), 145vh);
+  grid-template-columns: 1fr clamp(280px, 31%, 330px) 1fr;
+  gap: clamp(20px, 2.8vw, 42px);
+  padding: 20px clamp(20px, 2.1vw, 32px) 23px;
+  animation: console-in 0.22s ease-out;
 }
-
-.pick { display: grid; grid-template-columns: repeat(2, 168px); gap: 14px; }
-
-/* 角色鍵：上半是背光顯示窗（選到才亮、頭像才有顏色），下半是印在鍵上的名字 */
+@keyframes console-in { from { opacity: 0; } }
+.pick { display: contents; }
 .pick-card {
-  --c: var(--print);
   position: relative;
   display: grid;
-  gap: 4px;
-  justify-items: start;
-  padding: 12px 12px 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  align-items: center;
+  padding: 15px clamp(15px, 1.8vw, 28px) 16px;
   font: inherit;
-  text-align: left;
   color: var(--text);
   border: 0;
-  border-radius: 4px;
-  background: linear-gradient(#2a2c33, #1d1e24);
-  box-shadow:
-    0 0 0 1px #000,
-    inset 0 1px 0 rgba(255, 255, 255, 0.09),
-    0 4px 0 #08090b,
-    0 5px 0 #000,
-    0 10px 16px rgba(0, 0, 0, 0.45);
+  border-radius: 5px;
+  background: linear-gradient(#292b32, #1c1e24);
+  box-shadow: 0 0 0 1px #030405, inset 0 1px 0 #ffffff17, 0 4px 0 #090a0d, 0 5px 0 #000, 0 9px 12px #0005;
   cursor: pointer;
-  transition: background 0.12s, transform 0.08s, box-shadow 0.08s;
+  transition: transform 0.1s, box-shadow 0.12s;
 }
 .pick-card.chifuyu { --c: var(--chifuyu); }
-.pick-card.teto { --c: var(--teto); }
-.pick-card:hover { background: linear-gradient(#30323a, #212329); }
-.pick-face {
-  width: 100%;
-  aspect-ratio: 1;
-  margin-bottom: 8px;
+.pick-card.teto { --c: var(--teto); grid-column: -2; }
+/* 透明區覆蓋同一側的立繪，和機台上的按鍵共用 hover、點擊和鍵盤焦點。 */
+.board-3d .pick-card::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--performer-height, 0);
+}
+.pick-face { display: none; }
+.channel {
   display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 3px;
-  font-family: var(--pixel);
-  font-size: 66px;
-  color: color-mix(in srgb, var(--c) 40%, #222);
-  background: var(--lcd) center / 92% no-repeat;
-  background-image: var(--face, none);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.95), inset 0 0 0 1px #000, 0 1px 0 rgba(255, 255, 255, 0.06);
-  filter: grayscale(0.85) brightness(0.55);
-  transition: filter 0.2s, background-color 0.2s;
+  gap: 10px;
+  color: #aeb1bd;
+  font: bold 12px/1.4 var(--din);
+  letter-spacing: 0.16em;
 }
-.pick-card .name { font-size: 17px; font-weight: 900; letter-spacing: 0.06em; }
-.pick-card .desc { font-size: 12.5px; line-height: 1.55; color: var(--print); }
-.pick-card .led { position: absolute; top: 20px; right: 20px; z-index: 1; }
-/* 選到：鍵沉下去、燈亮、顯示窗背光打開 */
+.channel span { margin-left: auto; font: 600 13px/1.4 "Microsoft JhengHei", sans-serif; letter-spacing: 0.05em; }
+.pick-card .name { font-size: clamp(23px, 2.25vw, 32px); letter-spacing: 0.08em; font-weight: 800; }
+.pick-card .desc { display: flex; gap: 8px; align-items: center; justify-content: center; color: #b4b7c2; font-size: 14px; }
+.pick-card svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+/* 每側八軌，燈條跟著選取狀態，耳機跟著實際試聽狀態。 */
+.channel-strip {
+  margin-top: 17px;
+  height: 4px;
+  background: color-mix(in srgb, var(--c) 16%, #07080a);
+  mask-image: repeating-linear-gradient(90deg, #000 0 calc(12.5% - 3px), transparent calc(12.5% - 3px) 12.5%);
+  transition: background-color 0.18s;
+}
+.pick-card:is(:hover, :focus-visible) .channel-strip { background: color-mix(in srgb, var(--c) 45%, #17181d); }
 .pick-card.selected {
-  transform: translateY(3px);
-  background: linear-gradient(#24262c, #1b1c21);
-  box-shadow:
-    0 0 0 1px #000,
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 1px 0 #08090b,
-    0 2px 0 #000,
-    0 0 0 3px color-mix(in srgb, var(--c) 55%, transparent),
-    0 4px 10px rgba(0, 0, 0, 0.45);
+  transform: translateY(2px);
+  background: linear-gradient(#212329, color-mix(in srgb, var(--c) 7%, #14161b));
+  box-shadow: 0 0 0 1px #000, inset 0 2px 5px #0006, 0 2px 0 #08090b;
 }
-.pick-card.selected .pick-face {
-  filter: none;
-  background-color: color-mix(in srgb, var(--c) 22%, #07090b);
-  background-image: var(--face, none), radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--c) 50%, transparent), transparent 70%);
-  background-size: 92%, cover;
-  color: var(--c);
-}
-.pick-card.selected .led { background: var(--c); box-shadow: 0 0 4px var(--c), 0 0 10px color-mix(in srgb, var(--c) 55%, transparent); }
+.pick-card.selected .channel, .pick-card.previewing svg { color: color-mix(in srgb, var(--c) 72%, #fff); }
+.pick-card.selected .led { background: var(--c); box-shadow: 0 0 7px var(--c); }
+.pick-card.selected .channel-strip { background: color-mix(in srgb, var(--c) 86%, #333); }
+.pick-card.previewing svg { filter: drop-shadow(0 0 3px var(--c)); }
 
-/* 右邊的控制區：左邊一欄是印在面板上的灰字 */
-.controls { display: flex; flex-direction: column; gap: 18px; align-self: stretch; padding-top: 4px; }
-.controls #btn-start { margin-top: auto; width: 100%; }
-.ctl-row { display: grid; grid-template-columns: 5.2em 1fr auto; align-items: center; gap: 14px; }
-.ctl-label { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: var(--print); white-space: nowrap; }
+.controls { grid-column: 2; grid-row: 1; display: grid; gap: 10px; }
+.controls #btn-start { margin-top: 4px; width: 100%; }
+.ctl-row { display: grid; grid-template-columns: 5em minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.ctl-label { font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: #abadb8; white-space: nowrap; }
 
 /* 先後手：兩顆並排的按鍵，選到的那顆沉下去、燈亮 */
 .order {
   grid-column: 2 / -1;
-  justify-self: start;
+  justify-self: stretch;
   display: inline-flex;
   gap: 4px;
   padding: 4px;
@@ -731,9 +783,12 @@ body[data-turn="teto"] .sb-icon.teto {
 .order label {
   position: relative;
   display: flex;
+  flex: 1;
+  justify-content: center;
+  white-space: nowrap;
   align-items: center;
   gap: 9px;
-  padding: 9px 15px 8px 12px;
+  padding: 9px 8px 8px;
   border-radius: 3px;
   font-size: 14px;
   font-weight: 700;
@@ -957,15 +1012,66 @@ body[data-turn="teto"] .sb-icon.teto {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialog, .flat-pad.will-flip, .status .led,
+  .dialog, .setup-body, .flat-pad.will-flip, .status .led,
   #result:not(.hidden) .result-kicker, #result:not(.hidden) .dialog.result h2,
   #result:not(.hidden) .result-score, #result:not(.hidden) .result-ai, #result:not(.hidden) .actions { animation: none !important; }
-  .sb-fill, .sb-icon, .btn, .pick-card { transition: none; }
+  .sb-fill, .sb-icon, .btn, .pick-card, .channel-strip { transition: none; }
   .theme-btn .tb-seg, .theme-btn .tb-face, .theme-btn .tb-tip { animation: none !important; }
   .tb-wave { display: none; }
 }
 
 /* ---------------------------------------------------------------- 窄螢幕 */
+
+.board-2d #setup { background: rgba(6, 7, 12, 0.86); }
+.board-2d .setup-body { margin: auto; }
+.board-2d .pick-card { grid-template-rows: auto auto 1fr auto auto; gap: 5px; }
+.board-2d .pick-face { display: block; }
+.pick-face {
+  height: clamp(70px, 15vh, 120px);
+  background: var(--face, none) center / contain no-repeat;
+  font: 66px var(--pixel);
+}
+.pick-card:not(.selected) .pick-face { filter: saturate(0.5) brightness(0.78); }
+.pick-face:has(.idle-actor) { position: relative; overflow: hidden; background: none; }
+.pick-face .idle-actor {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 282%;
+  width: auto;
+  max-width: none;
+  pointer-events: none;
+}
+.board-2d .pick-face:has(.idle-actor) {
+  height: clamp(88px, 26vh, 270px);
+  background: radial-gradient(ellipse 48% 74% at 50% 63%, color-mix(in srgb, var(--c) 19%, transparent), transparent);
+}
+.board-2d .pick-face .idle-actor { height: 222%; }
+@media (max-width: 860px), (max-height: 610px) {
+  .board-2d .pick-face:has(.idle-actor) { height: clamp(78px, 19vh, 160px); }
+}
+/* 窄視窗把角色排在上方，讓整個棋盤保持可點擊。 */
+@media (max-width: 680px) and (min-height: 520px), (max-aspect-ratio: 1/1) {
+  .board-2d .deck { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto; }
+  .flat-board {
+    --cell: min(calc((100cqw - 56px) / 9), calc((100cqh - 130px) / 9), 54px);
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .flat-performer { position: relative; container-type: size; padding: 0; background: none; }
+  .flat-performer.teto { grid-column: 2; }
+  .flat-performer > * {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    height: 228%;
+    object-position: center top;
+  }
+  @container (min-height: 230px) {
+    .flat-performer > * { height: 100%; }
+  }
+}
 
 @media (max-width: 860px) {
   html, body { overflow: auto; }
@@ -973,18 +1079,61 @@ body[data-turn="teto"] .sb-icon.teto {
   .topbar .status { grid-row: 2; grid-column: 1 / -1; justify-self: center; min-width: 0; }
   .logo-sub { display: none; }
   .stage { min-height: 70vh; }
+  .board-2d .stage { min-height: max(70vh, 420px); }
   .scorebar { width: 94%; bottom: 10px; gap: 8px; }
   .sb-icon { width: 32px; height: 32px; font-size: 11px; }
   .sb-num { font-size: 18px; }
-  .flat-board { --cell: min(calc((100vw - 60px) / 9.4), 52px); }
-
   .overlay { align-items: flex-start; overflow-y: auto; padding: 16px 0; }
-  .setup { width: calc(100vw - 24px); padding: 20px 18px 22px; }
-  .setup-body { grid-template-columns: 1fr; gap: 24px; }
-  .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #setup { padding: 0; }
+  .picking .topbar { display: block; height: 68px; }
+  .picking .logo { visibility: hidden; }
+  .setup { padding: 14px; }
+  .setup-head { grid-template-columns: auto auto; gap: 10px; max-width: 720px; }
+  .setup-head .lcd-title { grid-column: 1; min-width: 0; padding: 10px 6px; font-size: 19px; }
+  .setup-head .btn { font-size: 13px; padding-inline: 12px; }
+  .setup-body { max-width: 720px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; padding: 16px 14px 21px; }
+  .controls { grid-row: 2; grid-column: 1 / -1; }
+  .pick-card { padding: 10px; gap: 5px; }
+  .channel { font-size: 10px; letter-spacing: 0.04em; gap: 5px; }
+  .channel span { font-size: 11px; }
+  .pick-card .desc { font-size: 12px; gap: 4px; }
+  .channel-strip { margin-top: 5px; }
+  .order label { padding-inline: 6px; }
   .result-overlay, #result[data-winner] { justify-content: center; align-items: center; padding: 0 16px; background: rgba(6, 7, 12, 0.72); }
   .dialog.result, #result[data-winner] .dialog.result { text-align: center; }
   .dialog.result h2 { font-size: 44px; line-height: 55px; }
   .actions { justify-content: center; }
   .rs-num, .rs-colon { font-size: 28px; }
+}
+
+@media (max-width: 540px), (max-height: 510px), (max-width: 860px) and (max-height: 610px) {
+  #setup { background: rgba(6, 7, 12, 0.87); }
+  .setup { justify-content: center; }
+  .setup-body { margin: 0; width: min(100%, 1000px); }
+  .board-3d .pick-card::before { display: none; }
+  .pick-card { grid-template-rows: auto auto 1fr auto auto; }
+  .pick-face { display: block; }
+}
+@media (min-width: 660px) and (max-height: 610px) {
+  .setup { padding: 12px; gap: 14px; }
+  .setup-head { max-width: none; }
+  .setup-body {
+    max-width: 940px;
+    grid-template-columns: 1fr minmax(244px, 32%) 1fr;
+    gap: 14px;
+    padding: 14px 16px 18px;
+  }
+  .controls { grid-column: 2; grid-row: 1; align-content: center; }
+  .ctl-row { grid-template-columns: 4em minmax(0, 1fr) auto; gap: 9px; }
+  .order label { padding-inline: 4px; }
+  .pick-card { padding: 9px 12px; }
+  .channel-strip { margin-top: 5px; }
+  .board-2d .setup-body { margin: auto; }
+}
+@media (max-width: 380px) {
+  .setup { padding-inline: 8px; }
+  .pick-card { padding-inline: 5px; }
+  .channel { justify-content: center; }
+  .channel span { margin-left: 0; }
+  .pick-card .desc svg { display: none; }
 }

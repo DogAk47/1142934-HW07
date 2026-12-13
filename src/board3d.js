@@ -23,16 +23,16 @@ import { createHaze } from './haze3d.js';
 export const LED_COLORS = { chifuyu: '#2f9bff', teto: '#ff1f3d' };
 const COLORS = { chifuyu: new THREE.Color(LED_COLORS.chifuyu), teto: new THREE.Color(LED_COLORS.teto) };
 const WHITE = new THREE.Color('#ffffff');
-const PAD_BASE = new THREE.Color('#1d202b');
+const PAD_BASE = new THREE.Color('#242834');
 
 const PAD = 0.86;
 const PAD_H = 0.2;
 const PAD_Y = 0.07 + PAD_H / 2;
-const STRIP = -4.72;            // 軌道燈所在的位置（上緣 z、左緣 x）
+const STRIP = -4.58;            // 軌道燈所在的位置（上緣 z、左緣 x）
 const LIT = 0.8;                // 有棋子的 pad 亮度（大於 bloom 門檻才會發光暈；太亮會被色調映射洗成白色）
 
 // 機殼範圍：pad 在 -4..4，上緣和左緣多留軌道燈與標籤的空間，下緣留印刷字
-const BODY = { x0: -5.6, x1: 4.45, z0: -5.6, z1: 5.05 };
+const BODY = { x0: -5.75, x1: 4.45, z0: -5.7, z1: 5.05 };
 const BODY_W = BODY.x1 - BODY.x0, BODY_D = BODY.z1 - BODY.z0;
 const BODY_CX = (BODY.x0 + BODY.x1) / 2, BODY_CZ = (BODY.z0 + BODY.z1) / 2;
 
@@ -43,7 +43,15 @@ const padZ = (i) => ((i >> 3) - 3.5);
 export function supportsWebGL() {
   try {
     const c = document.createElement('canvas');
-    return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
+    const gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    if (!gl) return false;
+    try {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+      return !/swiftshader|basic render|llvmpipe|software|lavapipe/i.test(name);
+    } finally {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
   } catch {
     return false;
   }
@@ -62,12 +70,16 @@ function padShader(shader) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vPadPos;')
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      float padR = length(vPadPos.xz) / ${(PAD / 2).toFixed(3)};
+      vec2 q = vPadPos.xz / ${(PAD / 2).toFixed(3)};
+      float padR = length(q);
       float padCore = 1.0 - smoothstep(0.0, 1.05, padR);
-      float padTop = smoothstep(${(PAD_H / 2 - 0.035).toFixed(3)}, ${(PAD_H / 2).toFixed(3)}, vPadPos.y);
+      float padTop = smoothstep(${(PAD_H / 2 - 0.075).toFixed(3)}, ${(PAD_H / 2).toFixed(3)}, vPadPos.y);
       float padLum = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));
-      totalEmissiveRadiance *= mix(0.42, 0.5 + 0.8 * padCore, padTop);
-      totalEmissiveRadiance += vec3(1.0) * pow(max(padCore, 0.0), 4.0) * smoothstep(0.45, 1.3, padLum) * 0.4 * padTop;`);
+      totalEmissiveRadiance *= mix(0.36, 0.50 + 0.80 * padCore, padTop);
+      totalEmissiveRadiance += vec3(1.0) * pow(max(padCore, 0.0), 4.0) * smoothstep(0.45, 1.3, padLum) * 0.4 * padTop;
+
+      // 空鍵靠霧面的明暗和側壁區分，不額外發光。
+      diffuseColor.rgb *= mix(0.46, 1.0 - 0.12 * q.y, padTop);`);
 }
 
 /**
@@ -116,65 +128,63 @@ function printTexture(trackLabels) {
   const S = cw / BODY_W; // 每 1 單位幾個像素
   const font = (px, w = 700) => `${w} ${px}px "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif`;
 
-  // pad 區的凹槽框
+  // 深色面板只留按鍵凹槽和燈座的細接縫。
   g.strokeStyle = 'rgba(255,255,255,0.10)';
   g.lineWidth = 0.035 * S;
   roundRect(g, X(-4.12), Z(-4.12), 8.24 * S, 8.24 * S, 0.18 * S);
   g.stroke();
 
-  // 軌道燈的底座框
+  g.fillStyle = 'rgba(5,7,12,0.42)';
   g.strokeStyle = 'rgba(255,255,255,0.08)';
   g.lineWidth = 0.025 * S;
-  roundRect(g, X(-4.05), Z(STRIP - 0.36), 8.1 * S, 0.72 * S, 0.36 * S);
+  roundRect(g, X(-4.05), Z(STRIP - 0.30), 8.1 * S, 0.60 * S, 0.30 * S);
+  g.fill();
   g.stroke();
-  roundRect(g, X(STRIP - 0.36), Z(-4.05), 0.72 * S, 8.1 * S, 0.36 * S);
+  roundRect(g, X(STRIP - 0.30), Z(-4.05), 0.60 * S, 8.1 * S, 0.30 * S);
+  g.fill();
   g.stroke();
 
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  // 每一顆軌道燈旁邊印這一軌是什麼樂器（沒給名稱就印 a–h、1–8）
-  const fit = (text, max, px) => {
-    g.font = font(px);
-    const w = g.measureText(text).width;
-    if (w > max) g.font = font(px * max / w);
-  };
+  // 標籤用低彩度油墨，稍微拉高補償俯視透視，讓亮度留給軌道燈。
+  function label(text, x, z, size, stretch, color) {
+    g.save();
+    g.translate(X(x), Z(z));
+    g.scale(1, stretch);
+    g.font = font(size * S);
+    g.fillStyle = color;
+    g.textAlign = 'center';
+    const m = g.measureText(text);
+    g.fillText(text, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, size * 2.06 * S);
+    g.restore();
+  }
   for (let i = 0; i < 8; i++) {
-    g.fillStyle = 'rgba(160,205,255,0.8)';
-    fit(trackLabels?.chifuyu?.[i] ?? 'abcdefgh'[i], 0.9 * S, 0.27 * S);
-    g.fillText(trackLabels?.chifuyu?.[i] ?? 'abcdefgh'[i], X(i - 3.5), Z(STRIP - 0.62));
-    g.fillStyle = 'rgba(255,150,165,0.8)';
-    fit(trackLabels?.teto?.[i] ?? String(i + 1), 0.62 * S, 0.25 * S);
-    g.fillText(trackLabels?.teto?.[i] ?? String(i + 1), X(STRIP - 0.6), Z(i - 3.5));
+    label(trackLabels?.chifuyu?.[i] ?? 'abcdefgh'[i], i - 3.5, -5.24, 0.31, 1.33, '#94adc6');
+    label(trackLabels?.teto?.[i] ?? String(i + 1), -5.25, i - 3.5, 0.285, 1.22, '#be999f');
   }
 
-  g.font = font(0.2 * S);
-  g.fillStyle = 'rgba(160,205,255,0.6)';
-  g.textAlign = 'right';
-  g.fillText('CHIFUYU TRACKS ▸', X(4.05), Z(STRIP - 0.62 - 0.36));
-  g.save();
-  g.translate(X(STRIP - 0.62 - 0.36), Z(4.05));
-  g.rotate(-Math.PI / 2);
-  g.textAlign = 'left';
-  g.fillStyle = 'rgba(255,150,165,0.6)';
-  g.fillText('TETO TRACKS ▸', 0, 0);
-  g.restore();
-
   // 下緣的字分在左右兩端，中間空出來給比數條上的主題曲提示
-  g.font = font(0.26 * S, 800);
+  g.textBaseline = 'middle';
+  g.font = font(0.23 * S, 800);
   g.fillStyle = 'rgba(255,255,255,0.55)';
   g.textAlign = 'left';
-  g.fillText('OTHELLO MIX', X(BODY.x0 + 0.85), Z(4.62));
+  g.fillText('OTHELLO MIX', X(BODY.x0 + 0.85), Z(4.38));
   g.font = font(0.18 * S, 600);
   g.fillStyle = 'rgba(255,255,255,0.32)';
   g.textAlign = 'right';
-  g.fillText('64-PAD CONTROLLER', X(BODY.x1 - 0.8), Z(4.62));
+  g.fillText('64-PAD CONTROLLER', X(BODY.x1 - 0.8), Z(4.38));
 
   // 角落螺絲
-  g.fillStyle = 'rgba(255,255,255,0.18)';
   for (const [x, z] of [[BODY.x0 + 0.35, BODY.z0 + 0.35], [BODY.x1 - 0.35, BODY.z0 + 0.35], [BODY.x0 + 0.35, BODY.z1 - 0.35], [BODY.x1 - 0.35, BODY.z1 - 0.35]]) {
+    g.fillStyle = '#535b68';
+    g.strokeStyle = '#080a0d';
+    g.lineWidth = 0.04 * S;
     g.beginPath();
-    g.arc(X(x), Z(z), 0.08 * S, 0, Math.PI * 2);
+    g.arc(X(x), Z(z), 0.10 * S, 0, Math.PI * 2);
     g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(X(x - 0.05), Z(z + 0.05));
+    g.lineTo(X(x + 0.05), Z(z - 0.05));
+    g.stroke();
   }
 
   const t = new THREE.CanvasTexture(c);
@@ -301,7 +311,7 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
   // 金屬面板
   const plate = new THREE.Mesh(
     new RoundedBoxGeometry(BODY_W - 0.3, 0.08, BODY_D - 0.3, 4, 0.035),
-    new THREE.MeshStandardMaterial({ color: '#232631', roughness: 0.36, metalness: 0.75 }),
+    new THREE.MeshStandardMaterial({ color: '#232631', roughness: 0.42, metalness: 0.72 }),
   );
   plate.position.set(BODY_CX, 0.0, BODY_CZ);
   plate.receiveShadow = true;
@@ -349,12 +359,12 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
   for (let i = 0; i < 64; i++) {
     const mat = new THREE.MeshStandardMaterial({
       color: PAD_BASE.clone(),
-      roughness: 0.5,
+      roughness: 0.55,
       metalness: 0,
       emissive: new THREE.Color(0, 0, 0),
     });
     mat.onBeforeCompile = padShader;
-    mat.customProgramCacheKey = () => 'pad-v1';
+    mat.customProgramCacheKey = () => 'pad-v3';
     const mesh = new THREE.Mesh(padGeo, mat);
     mesh.position.set(padX(i), PAD_Y, padZ(i));
     mesh.castShadow = true;
@@ -437,7 +447,6 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     hintSide: 'chifuyu',
     hover: -1,
     pressed: -1,
-    focus: -1,
     last: -1,
     thinking: null,
     balance: 0.5, // 千冬棋子比例
@@ -493,6 +502,7 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
   const WIDE = { elev: deg(14), target: new THREE.Vector3(BODY_CX, 2.4, -4.2) };
   let camMode = 'wide';
   let endSide = null;
+  let pickSide = null, pickFrame = null;
   let cam = null; // 目前的鏡頭參數，會慢慢追向目標
 
   // 找出剛好框住所有點的鏡頭距離：把點投影到畫面上檢查
@@ -533,10 +543,25 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
   }
 
   function activeSide() {
+    if (camMode === 'wide') return pickSide;
     return ui.thinking || (ui.legal.size ? ui.hintSide : null);
   }
 
   function cameraGoal() {
+    if (camMode === 'wide' && pickFrame) {
+      // 用兩個選角鍵的中心距離定鏡頭，並留出上方空間給動作和腳下倒影。
+      const foot = characters.position('teto');
+      const h = characters.focus('teto').h;
+      const offset = Math.max(pickFrame.offset, Math.min(width * 0.32, pickFrame.room * 0.62));
+      const scale = Math.min(offset / staging.offsetX, pickFrame.room / (h * 1.13));
+      const dist = height / (2 * Math.tan(deg(camera.fov / 2)) * scale);
+      const elev = WIDE.elev;
+      const shift = ((pickFrame.room - height) / scale + h) * 0.5;
+      return {
+        elev, dist, tx: BODY_CX, ty: foot.y + shift * Math.cos(elev),
+        tz: foot.z - shift * Math.sin(elev), yaw: 0,
+      };
+    }
     const f = getFits();
     if (camMode === 'play') {
       const side = activeSide();
@@ -567,8 +592,9 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
       for (const key of Object.keys(g)) cam[key] += (g[key] - cam[key]) * k;
     }
     // 滑鼠帶動的微微視差：最多左右約 6 度、上下約 3.5 度
-    const yaw = cam.yaw + (reducedMotion ? 0 : pointer.sx * 0.1);
-    const elev = cam.elev + (reducedMotion ? 0 : -pointer.sy * 0.06);
+    const steady = reducedMotion || camMode === 'wide';
+    const yaw = cam.yaw + (steady ? 0 : pointer.sx * 0.1);
+    const elev = cam.elev + (steady ? 0 : -pointer.sy * 0.06);
     camera.position.set(
       cam.tx + cam.dist * Math.cos(elev) * Math.sin(yaw),
       cam.ty + cam.dist * Math.sin(elev),
@@ -625,7 +651,7 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
   el.addEventListener('pointerdown', (e) => {
     const idx = pickAt(e.clientX, e.clientY);
     ui.pressed = ui.legal.has(idx) ? idx : -1;
-    if (e.pointerType !== 'mouse') setHover(idx);
+    setHover(idx);
   });
   el.addEventListener('pointerup', (e) => {
     const idx = pickAt(e.clientX, e.clientY);
@@ -672,11 +698,12 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
       }
     }
     const an = audioIn.analyser ? audioIn.analyser() : null;
-    let low = 0, level = 0;
+    let low = 0, level = 0, binHz = 0;
     if (an) {
       if (!audioIn.freq || audioIn.freq.length !== an.frequencyBinCount) audioIn.freq = new Uint8Array(an.frequencyBinCount);
       an.getByteFrequencyData(audioIn.freq);
-      const lowEnd = Math.max(2, Math.round(160 / (an.context.sampleRate / an.fftSize)));
+      binHz = an.context.sampleRate / an.fftSize;
+      const lowEnd = Math.max(2, Math.round(160 / binHz));
       const top = Math.min(400, audioIn.freq.length);
       let lo = 0, all = 0;
       for (let b = 1; b <= lowEnd; b++) lo += audioIn.freq[b];
@@ -687,12 +714,15 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     audioIn.low += (low - audioIn.low) * (1 - Math.exp(-dt * 10));
     audioIn.level += (level - audioIn.level) * (1 - Math.exp(-dt * 6));
     stage.setEnergy(audioIn.level, audioIn.low);
+    stage.updateSpectrum(dt, an ? audioIn.freq : null, binHz);
   }
 
   function updatePads(dt) {
-    const hoverRow = ui.hover >= 0 && ui.legal.has(ui.hover) ? ui.hover >> 3 : -1;
-    const hoverCol = hoverRow >= 0 ? ui.hover & 7 : -1;
+    const selected = ui.legal.has(ui.hover) ? ui.hover : -1;
+    const hoverRow = selected >= 0 ? selected >> 3 : -1;
+    const hoverCol = selected >= 0 ? selected & 7 : -1;
     const breathe = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(clock * 4.2);
+    const hint = reducedMotion ? 0.20 : 0.20 + 0.028 * Math.sin(clock * 2.6);
     const nowMs = clock * 1000;
 
     for (let i = 0; i < 64; i++) {
@@ -722,16 +752,15 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
         const pulse = on ? audioIn.hit[p.owner][k8] : 0;
         intensity = (on ? LIT : LIT * 0.72) + pulse * 0.3 + p.flash * 0.6 + (i === ui.last ? 0.12 + 0.15 * breathe : 0);
       } else if (ui.legal.has(i)) {
+        // 提示沿用角色色背光，選中時加亮，仍低於最暗的實心棋子。
         tmp.copy(COLORS[ui.hintSide]);
-        // 提示要明顯比真正的棋子暗，才不會被誤認成棋子
-        intensity = 0.11 + 0.1 * breathe + (i === ui.hover ? 0.5 : 0) + (i === ui.focus ? 0.45 : 0);
+        intensity = i === selected ? 0.39 : hint;
       } else if ((i >> 3) === hoverRow || (i & 7) === hoverCol) {
         tmp.copy(WHITE);
-        intensity = 0.03;
+        intensity = 0.014;
       } else {
         tmp.setRGB(0, 0, 0);
       }
-      if (i === ui.focus && !ui.legal.has(i)) { tmp.lerp(WHITE, 0.5); intensity = Math.max(intensity, 0.25); }
       if (p.flash > 0.01) tmp.lerp(WHITE, Math.min(0.45, p.flash * 0.35));
       tmp.multiplyScalar(intensity);
 
@@ -906,8 +935,8 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     const side = activeSide();
     stage.update(dt, clock, { activeSide: side, idle: camMode === 'wide', camera });
     haze.update(dt, camera, stage.spots, 0.9 + 0.5 * stage.themeLevel);
-    characters.update(dt, clock, camera, { activeSide: side });
-    crowd.update(dt, clock, { energy: audioIn.low, idle: camMode === 'wide' });
+    characters.update(dt, clock, camera, { activeSide: side, spots: stage.spots, themeLevel: stage.themeLevel, selecting: camMode === 'wide', pointer });
+    crowd.update(dt, clock, { energy: audioIn.low, idle: camMode === 'wide', chorus: stage.chorus });
     composer.render();
   }
   raf = requestAnimationFrame(frame);
@@ -1030,9 +1059,15 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
       audioIn.corner = typeof corner === 'function' ? corner : null;
     },
 
+    setPickFrame(frame) { pickFrame = frame; },
+    selectSide(side, pose = false) {
+      pickSide = side;
+      characters.select(pose ? side : null);
+    },
     /** 鏡頭模式：'wide'（舞台遠景）或 'play'（下棋）；會清掉結束畫面的狀態。 */
     setCameraMode(mode) {
       camMode = mode;
+      characters.select(null);
       endSide = null;
       stage.setEnding(undefined);
       characters.setEnding(undefined);
@@ -1047,7 +1082,8 @@ export function createBoard3D(container, { reducedMotion = false, trackLabels = 
     },
 
     setThinking(side) { ui.thinking = side; },
-    setFocus(idx) { ui.focus = idx; },
+    // 方向鍵接手時，停在原地的游標不應在下一幀又把選取位置改回去。
+    setFocus(idx) { mouse.over = false; ui.hover = idx; },
     get hover() { return ui.hover; },
     /** 除錯用（console 可以看 renderer 狀態） */
     get debug() { return { renderer, scene, camera, stage, composer, characters, fx, haze, gpu: gpuName, softwareGL, quality: { ...quality, pixelRatio: renderer.getPixelRatio() } }; },

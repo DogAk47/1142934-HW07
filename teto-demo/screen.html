@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>重音テト · Motion Lab</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="layers" viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="body" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><path d="M5 9l7 1 7-1m-7 1v5m-4 6 4-6 4 6"/></symbol>
+  <symbol id="face" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-10 16-10 16 0"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 9q10 12 20 0M5 12l-2 3m6-1-1 4m7-4 1 4m3-6 2 3"/></symbol>
+  <symbol id="nod" viewBox="0 0 24 24"><path d="m3 7 4-4 4 4M7 3v12a5 5 0 0 0 10 0V8m-4 4 4-4 4 4"/></symbol>
+  <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M7 5h3v14H7zm7 0h3v14h-3z" fill="currentColor"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor"/></symbol>
+</svg>
+<header>
+  <div class="brand"><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M6 9v8M12 4v18M18 1v24M24 6v14M30 10v6" stroke-width="4" transform="translate(2 0) skewX(-11)"/></svg>OTHELLO MIX</div>
+  <span class="lab">MOTION LAB</span>
+  <div class="render"><i></i><span id="engine" role="status">載入中</span>
+    <select id="renderer" aria-label="繪圖模式" title="繪圖模式"><option value="auto">自動偵測</option><option value="canvas">2D 相容</option></select>
+  </div>
+</header>
+<main>
+  <section class="stage" aria-label="重音テト動態預覽" id="stage">
+    <div class="lights"></div><div class="print">TETO</div>
+    <div class="floor"></div><div class="disc"></div>
+    <div id="surface"></div>
+    <div class="parts" id="parts" hidden></div>
+    <div class="camera segmented" aria-label="檢視方式" role="group">
+      <button data-view="full" aria-pressed="true"><svg><use href="#body"/></svg>全身</button>
+      <button data-view="close" aria-pressed="false"><svg><use href="#face"/></svg>近景</button>
+      <button data-view="parts" aria-pressed="false"><svg><use href="#layers"/></svg>拆件</button>
+    </div>
+    <p id="notice" role="alert" hidden></p>
+  </section>
+  <aside>
+    <div class="rack">
+      <div class="name"><div class="roman">KASANE TETO</div><h1>重音テト</h1><button id="detail" aria-expanded="false" aria-controls="fine-controls">細部控制</button></div>
+      <div id="main-controls">
+      <div class="group">
+        <h2>動作模式</h2>
+        <div class="modes segmented" role="group" aria-label="動作模式">
+          <button data-mode="idle" aria-pressed="true">待機</button>
+          <button data-mode="beat" aria-pressed="false">律動</button>
+          <button data-mode="sing" aria-pressed="false" title="無聲口型示範">口型</button>
+        </div>
+      </div>
+      <div class="group tuning">
+        <label for="amount">動作幅度<output for="amount" id="val-amount"></output></label>
+        <input type="range" min="0" max="100" id="amount" value="65">
+        <label for="bounce">捲髮擺幅<output for="bounce" id="val-bounce"></output></label>
+        <input type="range" min="0" max="100" id="bounce" value="75">
+        <label for="follow">視線跟隨<input type="checkbox" role="switch" id="follow" checked></label>
+      </div>
+      <div class="group gestures">
+        <h2>即時動作</h2>
+        <div class="triggers">
+          <button id="blink"><svg><use href="#eye"/></svg>眨眼</button>
+          <button id="bow"><svg><use href="#nod"/></svg>點頭</button>
+          <button id="sway"><svg><use href="#wave"/></svg>甩髮</button>
+        </div>
+      </div>
+      </div>
+      <div class="group tuning" id="fine-controls" hidden>
+        <label for="eyeL">左眼開合<output for="eyeL" id="val-eyeL"></output></label>
+        <input type="range" id="eyeL" min="0" max="100" value="100">
+        <label for="eyeR">右眼開合<output for="eyeR" id="val-eyeR"></output></label>
+        <input type="range" id="eyeR" min="0" max="100" value="100">
+        <label for="mouth">嘴巴開合<output for="mouth" id="val-mouth"></output></label>
+        <input type="range" id="mouth" min="0" max="100" value="0">
+        <label for="fringe">瀏海偏移<output for="fringe" id="val-fringe"></output></label>
+        <input type="range" id="fringe" min="-100" max="100" value="0">
+        <label for="left">左鑽頭擺角<output for="left" id="val-left"></output></label>
+        <input type="range" id="left" min="-100" max="100" value="0">
+        <label for="right">右鑽頭擺角<output for="right" id="val-right"></output></label>
+        <input type="range" id="right" min="-100" max="100" value="0">
+      </div>
+      <div class="transport">
+        <button id="toggle" aria-label="暫停動作" title="暫停動作"><svg><use href="#pause"/></svg></button>
+        <div class="monitor"><div><span id="status">待機中</span><span id="time">00:00</span></div><div class="meter" aria-hidden="true"></div></div>
+        <button id="restore" aria-label="重設動作與視角" title="重設動作與視角"><svg><use href="#reset"/></svg></button>
+      </div>
+    </div>
+  </aside>
+</main>
+<script>/* SCRIPT */</script>
+</body></html>

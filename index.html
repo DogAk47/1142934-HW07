@@ -43,26 +43,28 @@
 
   </div>
 
-  <!-- 開始畫面：機台面板。上面液晶窗＋製作名單鍵，左邊兩顆角色鍵，右邊先後手、音量推桿、開始鍵 -->
+  <!-- 選角：舞台下方兩側各一座唱盤，中間是對戰設定。 -->
   <div class="overlay" id="setup">
-    <div class="dialog setup plate screws" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title">
       <div class="setup-head">
         <h2 id="setup-title" class="lcd-title lcd">選擇你的角色</h2>
         <button id="btn-credits" class="btn" type="button">製作名單</button>
       </div>
-      <div class="setup-body">
+      <div class="setup-body plate screws">
         <div class="pick" role="group" aria-label="角色">
-          <button class="pick-card chifuyu selected" type="button" data-side="chifuyu" aria-pressed="true">
-            <i class="led" aria-hidden="true"></i>
+          <button class="pick-card chifuyu selected" type="button" data-side="chifuyu" aria-pressed="true" title="選擇花隈千冬並試聽">
+            <span class="channel"><i class="led" aria-hidden="true"></i>DECK A<span>直行 8 軌</span></span>
             <span class="pick-face" aria-hidden="true">千</span>
             <span class="name">花隈千冬</span>
-            <span class="desc">直行 8 軌<br>吉他、鋼琴、弦樂</span>
+            <span class="desc"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 13V9a7 7 0 0 1 14 0v4M3 10h3v7H4a1 1 0 0 1-1-1zm14 0h-3v7h2a1 1 0 0 0 1-1z"/></svg>吉他、鋼琴、弦樂</span>
+            <span class="channel-strip" aria-hidden="true"></span>
           </button>
-          <button class="pick-card teto" type="button" data-side="teto" aria-pressed="false">
-            <i class="led" aria-hidden="true"></i>
+          <button class="pick-card teto" type="button" data-side="teto" aria-pressed="false" title="選擇重音テト並試聽">
+            <span class="channel"><i class="led" aria-hidden="true"></i>DECK B<span>橫列 8 軌</span></span>
             <span class="pick-face" aria-hidden="true">テ</span>
             <span class="name">重音テト</span>
-            <span class="desc">橫列 8 軌<br>大鼓、貝斯、電鋼</span>
+            <span class="desc"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 13V9a7 7 0 0 1 14 0v4M3 10h3v7H4a1 1 0 0 1-1-1zm14 0h-3v7h2a1 1 0 0 0 1-1z"/></svg>大鼓、貝斯、電鋼</span>
+            <span class="channel-strip" aria-hidden="true"></span>
           </button>
         </div>
         <div class="controls">

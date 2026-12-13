@@ -4,6 +4,7 @@
 // 做的事：
 // - 每個姿勢裁掉透明邊，縮成 SCALE 倍，轉成 WebP。
 // - 閉眼、張嘴兩張改圖只取和待機圖不一樣的那一小塊（臉），邊緣羽化，疊在待機圖上用。
+// - 分層用的千冬表情另保留原尺寸臉部區域，與 chifuyu-demo/build.mjs 相同。
 // - 寫 art.json：每張裁切的位置（原圖座標），程式靠它把各姿勢的腳底對齊同一條地板線。
 // 需要 ffmpeg / ffprobe（解碼和編碼都交給它，所以不必在專案裡裝影像套件）。
 import { spawnSync } from 'node:child_process';
@@ -171,6 +172,11 @@ for (const side of SIDES) {
   for (const kind of ['blink', 'mouth']) {
     const file = find(`${side}-idle-${kind}`);
     if (!file) continue;
+    // 千冬的獨立眼瞼、虹膜及口型與展示頁共用原尺寸座標，不經 WebP 縮放。
+    if (side === 'chifuyu') {
+      run('ffmpeg', ['-v', 'error', '-y', '-i', file, '-vf', 'format=rgba,crop=184:156:432:160',
+        '-frames:v', '1', path.join(OUT, 'chifuyu-rig-' + kind + '.png')]);
+    }
     const img = load(file);
     const d = diffRect(idle, img);
     if (!d) { console.log(`  (${kind} identical to idle)`); continue; }
