@@ -4,7 +4,7 @@
  *
  * game/ 是轉檔結果，由 `npm run art`（tools/art/build-art.mjs）從 assets/characters/*.png 產生：
  * 每個姿勢裁掉透明邊、閉眼和張嘴只留臉部小塊，裁切位置寫在 art.json。
- * 原圖（PNG）不會被打包。沒有圖的姿勢會用待機圖代替；連待機圖都沒有就用全息剪影佔位。
+ * 動態待機另由 idle-actor.js 載入原畫和拆件。此處的待機圖供載入期間與靜態備援使用。
  */
 const files = import.meta.glob('../assets/characters/game/*.webp', {
   eager: true,

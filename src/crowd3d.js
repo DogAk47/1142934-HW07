@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 
 const DIST = 2.2;          // 離鏡頭多遠（鏡頭座標）
-const PER_SIDE = 6;
+// 依畫面外緣往內排。讓最外側的手往內舉、靠計分板的手往外舉。
+const ROW = [3, 0, 1, 4, 2, 6];
 
 /**
  * 一個人的剪影（頭、肩膀、有的人舉手），實心黑色，只有上緣有一圈角色色的背光；整體稍微模糊，像鏡頭前失焦的前景。
@@ -90,26 +91,30 @@ export function createCrowd(camera, { colors, reducedMotion }) {
   const people = [];
   for (const side of ['chifuyu', 'teto']) {
     const hex = '#' + colors[side].getHexString();
-    for (let n = 0; n < PER_SIDE; n++) {
-      const variant = n + (side === 'teto' ? 3 : 0);
+    for (let n = 0; n < ROW.length; n++) {
+      const variant = ROW[n] + (side === 'teto' ? 3 : 0);
+      const back = n % 2 === 1;
       const { tex, raise, hand } = personTexture(hex, variant);
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false });
+      if (back) mat.color.multiplyScalar(0.48);
       disposables.push(tex, mat);
       const mesh = new THREE.Mesh(planeGeo, mat);
-      mesh.renderOrder = 10;
+      mesh.renderOrder = back ? 10 : 12;
       group.add(mesh);
       let stick = null;
       if (raise) {
         // 螢光棒：亮的光條（超過 bloom 門檻會發光暈）
-        const sm = new THREE.MeshBasicMaterial({ color: colors[side].clone().lerp(new THREE.Color('#ffffff'), 0.35).multiplyScalar(2.2), transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, fog: false });
+        const sm = new THREE.MeshBasicMaterial({ color: colors[side].clone().lerp(new THREE.Color('#ffffff'), back ? 0.16 : 0.3).multiplyScalar(back ? 1 : 1.8), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, fog: false });
         disposables.push(sm);
         stick = new THREE.Mesh(stickGeo, sm);
-        stick.renderOrder = 11;
+        stick.renderOrder = mesh.renderOrder + 1;
         mesh.add(stick);
         stick.position.set(hand.x, hand.y * 1.5 - 0.75, 0.001);
-        stick.scale.set(0.032, 0.3, 1);
+        stick.scale.set(0.032, 0.24 + 0.04 * (variant % 4), 1);
       }
-      people.push({ side, n, mesh, stick, phase: Math.random() * Math.PI * 2, bob: 0, depth: n % 2 });
+      // 有人每拍揮，有人兩拍揮一次。兩側節奏錯開，避免整排同步擺動。
+      const slow = (n % 3 === 1) !== (side === 'teto');
+      people.push({ side, n, mesh, stick, back, slow, phase: variant * 0.64, bob: 0 });
     }
   }
 
@@ -125,28 +130,33 @@ export function createCrowd(camera, { colors, reducedMotion }) {
     const h = halfH * 0.6;
     for (const p of people) {
       const dir = p.side === 'chifuyu' ? -1 : 1;
-      const k = p.n / (PER_SIDE - 1);
+      const k = p.n / (ROW.length - 1);
       const w = h / 1.5;
       const x = dir * (halfW - span * k * 0.92 - w * 0.25);
-      const y = -halfH + h * 0.1 - (p.depth ? h * 0.07 : 0) - k * h * 0.05;
-      p.base = { x, y, z: -DIST - (p.depth ? 0.08 : 0) };
-      p.mesh.scale.set(w * (p.depth ? 0.94 : 1), h * (p.depth ? 0.94 : 1) / 1.5, 1);
+      const y = -halfH + h * ((p.back ? 0.13 : 0.035) - k * 0.065 + 0.025 * Math.sin(p.phase));
+      p.base = { x, y, z: -DIST - (p.back ? 0.1 : 0) };
+      const size = w * (p.back ? 0.8 : 1);
+      p.mesh.scale.set(size, size, 1);
       p.mesh.position.set(x, y, p.base.z);
     }
   }
 
-  function update(dt, clock, { energy = 0, idle = false } = {}) {
+  function update(dt, clock, { energy = 0, idle = false, chorus = 0 } = {}) {
     clockNow = clock;
     // 拍子的相位：上一拍到現在過了多少（0–1）
     const sinceBeat = clock - beatState.at;
-    const live = sinceBeat < beatState.interval * 2.5;
+    const live = beatState.last >= 0 && sinceBeat < beatState.interval * 2.5;
     const phase = live ? beatState.count + Math.min(1, sinceBeat / beatState.interval) : clock * 0.8;
     for (const p of people) {
       if (!p.base) continue;
-      const sway = reducedMotion ? 0 : Math.cos(Math.PI * phase + (p.side === 'teto' ? 0.4 : 0) + p.n * 0.25);
-      if (p.stick) p.stick.rotation.z = sway * (idle ? 0.25 : 0.42) + (p.n % 2 ? -0.12 : 0.12);
+      if (p.stick) {
+        const sway = reducedMotion ? 0 : Math.cos(Math.PI * phase * (p.slow ? 0.5 : 1) + p.phase);
+        const angle = (p.back ? -0.12 : 0.12) + sway * (idle ? 0.18 : 0.32 + 0.14 * chorus);
+        p.stick.rotation.z += (angle - p.stick.rotation.z) * (reducedMotion ? 1 : 1 - Math.exp(-dt * 12));
+        p.stick.material.opacity = (p.back ? 0.62 : 0.84) + 0.1 * chorus;
+      }
       p.bob *= Math.exp(-dt * 6);
-      const lift = reducedMotion ? 0 : p.bob * 0.025 + energy * 0.012 * (0.6 + 0.4 * Math.sin(clock * 2 + p.phase));
+      const lift = reducedMotion ? 0 : p.bob * (0.016 + 0.009 * chorus) + energy * 0.012 * (0.6 + 0.4 * Math.sin(clock * 2 + p.phase));
       p.mesh.position.y = p.base.y + lift;
     }
   }
@@ -160,7 +170,7 @@ export function createCrowd(camera, { colors, reducedMotion }) {
     beatState.last = t;
     beatState.at = t;
     beatState.count++;
-    for (const p of people) p.bob = 0.6 + Math.random() * 0.4;
+    for (const p of people) if (!p.slow || beatState.count % 2 === 0) p.bob = p.back ? 0.7 : 1;
   }
 
   return {

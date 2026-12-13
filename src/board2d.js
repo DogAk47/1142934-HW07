@@ -3,8 +3,10 @@
  * 一樣是 DJ pad 的樣子（方形 pad 亮燈），只是沒有立體和光暈。
  */
 import { LED_COLORS } from './board3d.js';
+import { createCharacters2D } from './characters2d.js';
 
-export function createBoard2D(container) {
+export function createBoard2D(container, trackLabels, reducedMotion = false) {
+  const cast = createCharacters2D(container, reducedMotion);
   const root = document.createElement('div');
   root.className = 'flat-board';
   root.innerHTML = '<div class="flat-cap"></div><div class="flat-leds top"></div><div class="flat-leds left"></div><div class="flat-grid"></div>';
@@ -34,12 +36,14 @@ export function createBoard2D(container) {
   for (let k = 0; k < 8; k++) {
     const c = document.createElement('div');
     c.className = 'flat-led chifuyu';
-    c.textContent = 'abcdefgh'[k];
+    c.textContent = trackLabels?.chifuyu?.[k] ?? 'abcdefgh'[k];
+    c.title = `${'abcdefgh'[k]} · ${c.textContent}`;
     root.querySelector('.flat-leds.top').appendChild(c);
     leds.chifuyu.push(c);
     const t = document.createElement('div');
     t.className = 'flat-led teto';
-    t.textContent = String(k + 1);
+    t.textContent = trackLabels?.teto?.[k] ?? String(k + 1);
+    t.title = `${k + 1} · ${t.textContent}`;
     root.querySelector('.flat-leds.left').appendChild(t);
     leds.teto.push(t);
   }
@@ -51,6 +55,9 @@ export function createBoard2D(container) {
 
   return {
     kind: '2d',
+    setCameraMode: cast.setCameraMode,
+    setEnding: cast.setEnding,
+    attachAudio: cast.attachAudio,
 
     setBoard(board, sideOf) {
       for (let i = 0; i < 64; i++) paint(i, board[i] ? sideOf[board[i]] : null);
@@ -58,6 +65,7 @@ export function createBoard2D(container) {
     },
 
     playMove({ idx, side, flips }) {
+      cast.act(side);
       paint(idx, side);
       pads[idx].classList.remove('hit');
       void pads[idx].offsetWidth;
@@ -81,6 +89,7 @@ export function createBoard2D(container) {
     },
 
     setLevels(levels) {
+      cast.setLevels(levels);
       for (const side of ['chifuyu', 'teto']) leds[side].forEach((el, k) => el.classList.toggle('on', levels[side][k] > 0));
     },
 
@@ -101,6 +110,7 @@ export function createBoard2D(container) {
     },
 
     beat() {
+      cast.beat();
       root.querySelectorAll('.flat-led.on').forEach((el) => {
         el.classList.add('beat');
         setTimeout(() => el.classList.remove('beat'), 120);
@@ -112,6 +122,6 @@ export function createBoard2D(container) {
     get hover() { return ui.hover; },
     onHover(fn) { handlers.hover = fn; },
     onPick(fn) { handlers.pick = fn; },
-    dispose() { root.remove(); },
+    dispose() { cast.dispose(); root.remove(); },
   };
 }

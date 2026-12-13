@@ -24,11 +24,11 @@ const TRACK_LABELS = {
 const forceFlat = new URLSearchParams(location.search).has('flat'); // 網址加 ?flat 可強制用平面棋盤
 let board;
 try {
-  board = supportsWebGL() && !forceFlat ? createBoard3D(deck, { reducedMotion, trackLabels: TRACK_LABELS }) : createBoard2D(deck);
+  board = !forceFlat && supportsWebGL() ? createBoard3D(deck, { reducedMotion, trackLabels: TRACK_LABELS }) : createBoard2D(deck, TRACK_LABELS, reducedMotion);
 } catch (err) {
   console.warn('3D board unavailable, using flat board', err);
   deck.innerHTML = '';
-  board = createBoard2D(deck);
+  board = createBoard2D(deck, TRACK_LABELS, reducedMotion);
 }
 document.body.classList.add('board-' + board.kind);
 
@@ -42,6 +42,7 @@ const audio = {
     if (!A || this.ready) return;
     try {
       await A.init();
+      if (this.ready) return; // 快速換角、開始對戰可能等到同一個初始化結果
       this.ready = true;
       A.onBeat(onBeat);
       // 燈光跟著每一軌實際的音符：pulse 是大鼓、軍鼓（studio/song.js 的テト第 2、6 軌），出聲時搖頭燈閃
@@ -81,12 +82,14 @@ function vocalTracks(A) {
 // 滑桿值平方後才是音量倍率，聽感比較平均。落子音效 75 ≈ 原本的 −5 dB。
 const VOLUME_KEY = 'othello-mix-volume';
 const volume = { master: 92, sfx: 75 };
+let cue = null; // 選角試聽，包含還在等音色載入的請求
 try { Object.assign(volume, JSON.parse(localStorage.getItem(VOLUME_KEY) || '{}')); } catch { /* 沒有 localStorage 就用預設 */ }
 function applyVolume() {
   const A = audio.api; // init 之前設也可以，引擎會記住
   if (!A) return;
   A.setMasterVolume?.((volume.master / 100) ** 2);
   A.setSfxVolume?.((volume.sfx / 100) ** 2);
+  if (cue?.volume) cue.volume.setTargetAtTime((volume.master / 100) ** 2, A.context.currentTime, 0.015);
 }
 for (const key of ['master', 'sfx']) {
   const input = $('vol-' + key), out = $('vol-' + key + '-out');
@@ -99,7 +102,7 @@ for (const key of ['master', 'sfx']) {
   });
   input.addEventListener('change', () => {
     try { localStorage.setItem(VOLUME_KEY, JSON.stringify(volume)); } catch { /* 忽略 */ }
-    // 音樂正在播（對局中按了「新遊戲」）時，放一下落子聲讓玩家聽到調整的結果
+    // 音訊引擎啟用後，放一下落子聲讓玩家聽到調整的結果
     if (key === 'sfx') audio.call('onMove', { side: pickedSide, row: 3, col: 4, flips: 2 });
   });
 }
@@ -110,7 +113,7 @@ function onBeat() {
   board.beat();
   themeButton.beat();
 }
-setInterval(() => { if (!audio.ready) onBeat(); }, 500);
+setInterval(() => { if (!audio.ready || overlayOpen === 'setup') onBeat(); }, 500);
 
 // ------------------------------------------------------------------ HUD
 
@@ -298,10 +301,10 @@ const themeButton = (() => {
 
 // ------------------------------------------------------------------ 遊戲
 
-let hover = -1;
 let focusIdx = -1;
 
 function refreshPreview() {
+  const hover = focusIdx >= 0 ? focusIdx : board.hover;
   board.previewLevels(hover >= 0 ? game.previewLevels(hover) : null);
   board.previewFlips(game.previewFlips(hover));
 }
@@ -358,7 +361,7 @@ const view = {
 const ai = createAIClient(AI_TIME_LIMIT);
 const game = createGame({ ai, view, audio });
 
-board.onHover((idx) => { hover = idx; refreshPreview(); });
+board.onHover(() => { focusIdx = -1; refreshPreview(); });
 board.onPick((idx) => { game.humanMove(idx); });
 
 // 鍵盤：方向鍵在可下的位置之間移動，Enter / 空白鍵落子
@@ -382,7 +385,6 @@ document.addEventListener('keydown', (e) => {
       }
     }
     board.setFocus(focusIdx);
-    hover = focusIdx;
     refreshPreview();
   } else if ((e.key === 'Enter' || e.key === ' ') && focusIdx >= 0 && !e.target.closest?.('button, input')) {
     e.preventDefault();
@@ -405,12 +407,20 @@ function legalNow() {
 const OVERLAYS = ['setup', 'credits', 'result'];
 let overlayOpen = null;
 function openOverlay(id, focusEl) {
+  stopCue();
   for (const o of OVERLAYS) $(o).classList.toggle('hidden', o !== id);
   overlayOpen = id;
+  document.body.classList.toggle('picking', id !== 'result');
+  if (id === 'setup') {
+    board.selectSide?.(pickedSide);
+    frameSelection();
+  }
   const target = focusEl || $(id).querySelector('.btn.primary');
-  requestAnimationFrame(() => target && target.focus());
+  requestAnimationFrame(() => target?.focus({ preventScroll: true }));
 }
 function closeOverlays() {
+  stopCue();
+  document.body.classList.remove('picking');
   for (const o of OVERLAYS) $(o).classList.add('hidden');
   overlayOpen = null;
 }
@@ -426,10 +436,101 @@ document.addEventListener('keydown', (e) => {
 });
 
 let pickedSide = 'chifuyu';
-document.querySelectorAll('.pick-card').forEach((card) => {
+const cards = [...document.querySelectorAll('.pick-card')];
+const panel = document.querySelector('.setup-body');
+function frameSelection() {
+  if (overlayOpen !== 'setup' || !board.setPickFrame) return;
+  const room = panel.getBoundingClientRect().top - deck.getBoundingClientRect().top;
+  const offset = (cards[1].getBoundingClientRect().left - cards[0].getBoundingClientRect().left) / 2;
+  const compact = getComputedStyle(cards[0].querySelector('.pick-face')).display !== 'none';
+  panel.style.setProperty('--performer-height', Math.max(0, room + 16) + 'px');
+  board.setPickFrame(compact || room < 100 ? null : { room, offset });
+}
+const pickResize = new ResizeObserver(frameSelection);
+pickResize.observe(panel);
+pickResize.observe(deck);
+
+// 每人只算一次一小節獨奏，和對局的混音、節拍與開軌狀態分開。
+const clips = new Map();
+const CUE_RELEASE = 0.01;
+let cueSilentAt = 0;
+function stopCue() {
+  if (!cue) return;
+  cue.card.classList.remove('previewing');
+  if (cue.source) {
+    const now = cue.source.context.currentTime;
+    if (now <= cue.start) {
+      cue.source.stop(now); // 快速連切，還沒開始的片段直接取消
+    } else {
+      const gain = cue.fade.gain;
+      cueSilentAt = now + CUE_RELEASE;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(0, cueSilentAt);
+      cue.source.stop(cueSilentAt);
+    }
+  }
+  cue = null;
+}
+async function previewCard(card) {
+  const A = audio.api;
+  if (overlayOpen !== 'setup' || !A?.renderOffline || cue?.card === card) return;
+  stopCue();
+  if (!volume.master || document.hidden) return;
+  const request = { card };
+  cue = request;
+  const side = card.dataset.side;
+  try {
+    await audio.init();
+    if (cue !== request) return;
+    if (!audio.ready) { cue = null; return; }
+    const ctx = A.context;
+    const seconds = 60 * A.song.beatsPerBar / A.song.bpm;
+    if (!clips.has(side)) {
+      const levels = new Array(8).fill(0);
+      // 千冬：吉他、鋼琴、弦樂。テト：大鼓、貝斯、電鋼。
+      for (const k of side === 'chifuyu' ? [1, 2, 4] : [1, 2, 3]) levels[k] = 1;
+      clips.set(side, A.renderOffline({ seconds, levels: { [side]: levels }, bed: false, sampleRate: ctx.sampleRate }));
+    }
+    const buffer = await clips.get(side);
+    if (cue !== request) return;
+    const source = ctx.createBufferSource(), fade = ctx.createGain(), gain = ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = (volume.master / 100) ** 2;
+    source.connect(fade).connect(gain).connect(ctx.destination);
+    // 用同一個音訊時鐘等前一段歸零，連續點選或用方向鍵也不交疊。
+    const start = Math.max(ctx.currentTime, cueSilentAt);
+    fade.gain.setValueAtTime(0.76, start);
+    fade.gain.setTargetAtTime(0, start + seconds - 0.12, 0.055);
+    source.onended = () => {
+      source.disconnect();
+      fade.disconnect();
+      gain.disconnect();
+      if (cue === request) { card.classList.remove('previewing'); cue = null; }
+    };
+    Object.assign(request, { source, volume: gain.gain, fade, start });
+    source.start(start, 0, seconds + 0.15);
+    card.classList.add('previewing');
+  } catch (err) {
+    clips.delete(side);
+    if (cue === request) cue = null;
+    console.warn('選角試聽無法播放', err);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopCue(); });
+// 只有實際選角才試聽。游標經過另一張卡，不會中斷或接播。
+cards.forEach((card) => {
+  card.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = cards[e.key === 'ArrowLeft' ? 0 : 1];
+    if (next !== card) { next.focus(); next.click(); }
+  });
   card.addEventListener('click', () => {
     pickedSide = card.dataset.side;
-    document.querySelectorAll('.pick-card').forEach((c) => {
+    board.selectSide?.(pickedSide, true);
+    previewCard(card);
+    cards.forEach((c) => {
       c.classList.toggle('selected', c === card);
       c.setAttribute('aria-pressed', String(c === card));
     });
@@ -437,8 +538,10 @@ document.querySelectorAll('.pick-card').forEach((card) => {
 });
 
 $('btn-start').addEventListener('click', async () => {
+  stopCue();
   const first = document.querySelector('input[name="order"]:checked').value === 'first';
   await audio.init(); // 瀏覽器規定：要在使用者點擊後才能開聲音
+  if (overlayOpen !== 'setup') return;
   audio.call('stop'); // 新的一局音樂從頭開始（也避免上一局的結局音樂播完時把新一局的音樂停掉）
   closeOverlays();
   board.setCameraMode?.('play');
@@ -451,9 +554,15 @@ $('btn-again').addEventListener('click', () => {
   game.start(game.state.humanSide, game.state.humanFirst);
 });
 
+// 新局一律換一份盤面。保留啟動時的四子與全關燈號，讓選角舞台不殘留上局狀態。
+const opening = { board: game.state.board, sideOf: game.state.sideOf, levels: game.state.levels };
 function openSetup() {
   game.stop();
+  audio.call('stop');
   themeButton.deactivate();
+  board.setBoard(opening.board, opening.sideOf);
+  board.setLevels(opening.levels);
+  board.setThinking(null);
   board.setCameraMode?.('wide');
   openOverlay('setup');
 }
@@ -464,8 +573,8 @@ $('btn-credits').addEventListener('click', () => openOverlay('credits'));
 $('btn-credits-back').addEventListener('click', () => openOverlay('setup', $('btn-credits')));
 
 // 開始前先擺出初始棋盤
-view.reset({ board: game.state.board, sideOf: game.state.sideOf });
-view.levels({ chifuyu: [0, 0, 0, 0, 0, 0, 0, 0], teto: [0, 0, 0, 0, 0, 0, 0, 0] });
+view.reset(opening);
+view.levels(opening.levels);
 hud.score({ counts: { chifuyu: 2, teto: 2 }, turnSide: null });
 // 比數條和角色鍵的頭像：有角色頭像圖就換上（沒有就留著「千」「テ」字）
 for (const side of ['chifuyu', 'teto']) {
