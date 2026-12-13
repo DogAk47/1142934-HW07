@@ -14,6 +14,12 @@ tools/music-research/.cache/
 backups/
 studio/drafts/
 
+# SynthV 工程、分軌、編碼檔和含人聲的開發用資料包只留在本機
+/studio/synthv/
+/studio/loops/
+/studio/samples/loop-*.ogg
+/studio/samples-data.js
+
 # 官方參考圖（版權屬權利方）：只留在本機給生圖對照，不上傳
 assets/characters/ref/*
 !assets/characters/ref/README.md

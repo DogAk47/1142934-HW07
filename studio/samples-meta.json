@@ -1,0 +1,1001 @@
+{
+  "bass-26-v1": {
+    "lib": "bass",
+    "root": 26,
+    "vel": 1,
+    "tune": 31,
+    "dur": 1.8,
+    "gainDb": 8.3
+  },
+  "bass-26-v2": {
+    "lib": "bass",
+    "root": 26,
+    "vel": 2,
+    "tune": 19,
+    "dur": 1.8,
+    "gainDb": 2
+  },
+  "bass-29-v1": {
+    "lib": "bass",
+    "root": 29,
+    "vel": 1,
+    "tune": 16,
+    "dur": 1.8,
+    "gainDb": 7.5
+  },
+  "bass-29-v2": {
+    "lib": "bass",
+    "root": 29,
+    "vel": 2,
+    "tune": 22,
+    "dur": 1.8,
+    "gainDb": 3.5
+  },
+  "bass-32-v1": {
+    "lib": "bass",
+    "root": 32,
+    "vel": 1,
+    "dur": 1.8,
+    "gainDb": 5.9
+  },
+  "bass-32-v2": {
+    "lib": "bass",
+    "root": 32,
+    "vel": 2,
+    "tune": 31,
+    "dur": 1.8,
+    "gainDb": 3.7
+  },
+  "bass-35-v1": {
+    "lib": "bass",
+    "root": 35,
+    "vel": 1,
+    "tune": 11,
+    "dur": 1.8,
+    "gainDb": 6.1
+  },
+  "bass-35-v2": {
+    "lib": "bass",
+    "root": 35,
+    "vel": 2,
+    "tune": 14,
+    "dur": 1.8,
+    "gainDb": 3.3
+  },
+  "bass-38-v1": {
+    "lib": "bass",
+    "root": 38,
+    "vel": 1,
+    "tune": 13,
+    "dur": 1.8,
+    "gainDb": 6.3
+  },
+  "bass-38-v2": {
+    "lib": "bass",
+    "root": 38,
+    "vel": 2,
+    "tune": 21,
+    "dur": 1.8,
+    "gainDb": 2.4
+  },
+  "bass-41-v1": {
+    "lib": "bass",
+    "root": 41,
+    "vel": 1,
+    "tune": 11,
+    "dur": 1.8,
+    "gainDb": 5.5
+  },
+  "bass-41-v2": {
+    "lib": "bass",
+    "root": 41,
+    "vel": 2,
+    "tune": 20,
+    "dur": 1.8,
+    "gainDb": 2
+  },
+  "bass-44-v1": {
+    "lib": "bass",
+    "root": 44,
+    "vel": 1,
+    "dur": 1.8,
+    "gainDb": 6.9
+  },
+  "bass-44-v2": {
+    "lib": "bass",
+    "root": 44,
+    "vel": 2,
+    "tune": 10,
+    "dur": 1.8,
+    "gainDb": 0.5
+  },
+  "bass-47-v1": {
+    "lib": "bass",
+    "root": 47,
+    "vel": 1,
+    "tune": 8,
+    "dur": 1.8,
+    "gainDb": 7
+  },
+  "bass-47-v2": {
+    "lib": "bass",
+    "root": 47,
+    "vel": 2,
+    "tune": 9,
+    "dur": 1.8,
+    "gainDb": 2.8
+  },
+  "bass-50-v1": {
+    "lib": "bass",
+    "root": 50,
+    "vel": 1,
+    "dur": 1.8,
+    "gainDb": 6.9
+  },
+  "bass-50-v2": {
+    "lib": "bass",
+    "root": 50,
+    "vel": 2,
+    "dur": 1.8,
+    "gainDb": 1.3
+  },
+  "cgtr-57": {
+    "lib": "guitar",
+    "root": 57,
+    "tune": 13,
+    "dur": 2.4,
+    "gainDb": 15.2
+  },
+  "cgtr-60": {
+    "lib": "guitar",
+    "root": 60,
+    "tune": 8,
+    "dur": 2.4,
+    "gainDb": 24.9
+  },
+  "cgtr-63": {
+    "lib": "guitar",
+    "root": 63,
+    "tune": 8,
+    "dur": 2.4,
+    "gainDb": 21
+  },
+  "cgtr-66": {
+    "lib": "guitar",
+    "root": 66,
+    "dur": 2.4,
+    "gainDb": 27.4
+  },
+  "cgtr-69": {
+    "lib": "guitar",
+    "root": 69,
+    "dur": 2.4,
+    "gainDb": 23.3
+  },
+  "cgtr-72": {
+    "lib": "guitar",
+    "root": 72,
+    "dur": 2.4,
+    "gainDb": 27.5
+  },
+  "cgtr-75": {
+    "lib": "guitar",
+    "root": 75,
+    "dur": 2.4,
+    "gainDb": 27
+  },
+  "cgtr-78": {
+    "lib": "guitar",
+    "root": 78,
+    "tune": -8,
+    "dur": 2.4,
+    "gainDb": 27.5
+  },
+  "cgtr-81": {
+    "lib": "guitar",
+    "root": 81,
+    "dur": 2.4,
+    "gainDb": 21.7
+  },
+  "cgtr-84": {
+    "lib": "guitar",
+    "root": 84,
+    "tune": -10,
+    "dur": 2.4,
+    "gainDb": 21.9
+  },
+  "crash-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 10.6
+  },
+  "gtr-52-r1": {
+    "lib": "guitar",
+    "root": 52,
+    "dur": 0.688,
+    "gainDb": 7.2
+  },
+  "gtr-52-r2": {
+    "lib": "guitar",
+    "root": 52,
+    "dur": 0.618,
+    "gainDb": 4.8
+  },
+  "gtr-55-r1": {
+    "lib": "guitar",
+    "root": 55,
+    "tune": 17,
+    "dur": 0.633,
+    "gainDb": 1.8
+  },
+  "gtr-55-r2": {
+    "lib": "guitar",
+    "root": 55,
+    "tune": 17,
+    "dur": 0.594,
+    "gainDb": 0.5
+  },
+  "gtr-58-r1": {
+    "lib": "guitar",
+    "root": 58,
+    "tune": 15,
+    "dur": 0.613,
+    "gainDb": 2.6
+  },
+  "gtr-58-r2": {
+    "lib": "guitar",
+    "root": 58,
+    "dur": 0.627,
+    "gainDb": 0.8
+  },
+  "gtr-61-r1": {
+    "lib": "guitar",
+    "root": 61,
+    "dur": 0.536,
+    "gainDb": 3.1
+  },
+  "gtr-61-r2": {
+    "lib": "guitar",
+    "root": 61,
+    "dur": 0.527,
+    "gainDb": 4
+  },
+  "gtr-64-r1": {
+    "lib": "guitar",
+    "root": 64,
+    "dur": 0.546,
+    "gainDb": 8.2
+  },
+  "gtr-64-r2": {
+    "lib": "guitar",
+    "root": 64,
+    "dur": 0.56,
+    "gainDb": 8.2
+  },
+  "gtr-67-r1": {
+    "lib": "guitar",
+    "root": 67,
+    "dur": 0.581,
+    "gainDb": 8.4
+  },
+  "gtr-67-r2": {
+    "lib": "guitar",
+    "root": 67,
+    "tune": 8,
+    "dur": 0.529,
+    "gainDb": 9.7
+  },
+  "gtr-70-r1": {
+    "lib": "guitar",
+    "root": 70,
+    "dur": 0.62,
+    "gainDb": 10.6
+  },
+  "gtr-70-r2": {
+    "lib": "guitar",
+    "root": 70,
+    "dur": 0.505,
+    "gainDb": 11.2
+  },
+  "gtr-73-r1": {
+    "lib": "guitar",
+    "root": 73,
+    "dur": 0.577,
+    "gainDb": 12.3
+  },
+  "gtr-73-r2": {
+    "lib": "guitar",
+    "root": 73,
+    "dur": 0.611,
+    "gainDb": 11.2
+  },
+  "gtr-76-r1": {
+    "lib": "guitar",
+    "root": 76,
+    "dur": 0.504,
+    "gainDb": 11
+  },
+  "gtr-76-r2": {
+    "lib": "guitar",
+    "root": 76,
+    "tune": -9,
+    "dur": 0.549,
+    "gainDb": 11.8
+  },
+  "gtr-79-r1": {
+    "lib": "guitar",
+    "root": 79,
+    "tune": 8,
+    "dur": 0.484,
+    "gainDb": 12.4
+  },
+  "gtr-79-r2": {
+    "lib": "guitar",
+    "root": 79,
+    "tune": 12,
+    "dur": 0.524,
+    "gainDb": 11.3
+  },
+  "kick-v1-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 5.1
+  },
+  "kick-v1-r2": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 5.2
+  },
+  "kick-v2-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 5
+  },
+  "kick-v2-r2": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 4.6
+  },
+  "piano-60-v1": {
+    "lib": "piano",
+    "root": 60,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 7.9
+  },
+  "piano-60-v2": {
+    "lib": "piano",
+    "root": 60,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 4.6
+  },
+  "piano-64-v1": {
+    "lib": "piano",
+    "root": 64,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 10.4
+  },
+  "piano-64-v2": {
+    "lib": "piano",
+    "root": 64,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 8.1
+  },
+  "piano-67-v1": {
+    "lib": "piano",
+    "root": 67,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 12.2
+  },
+  "piano-67-v2": {
+    "lib": "piano",
+    "root": 67,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 7.3
+  },
+  "piano-71-v2": {
+    "lib": "piano",
+    "root": 71,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 11.3
+  },
+  "piano-74-v1": {
+    "lib": "piano",
+    "root": 74,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 18.5
+  },
+  "piano-74-v2": {
+    "lib": "piano",
+    "root": 74,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 8.7
+  },
+  "piano-77-v1": {
+    "lib": "piano",
+    "root": 77,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 16.8
+  },
+  "piano-77-v2": {
+    "lib": "piano",
+    "root": 77,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 8.2
+  },
+  "piano-81-v1": {
+    "lib": "piano",
+    "root": 81,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 18.8
+  },
+  "piano-81-v2": {
+    "lib": "piano",
+    "root": 81,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 11.8
+  },
+  "piano-84-v1": {
+    "lib": "piano",
+    "root": 84,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 15.6
+  },
+  "piano-84-v2": {
+    "lib": "piano",
+    "root": 84,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 9.1
+  },
+  "piano-88-v1": {
+    "lib": "piano",
+    "root": 88,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 22.8
+  },
+  "piano-88-v2": {
+    "lib": "piano",
+    "root": 88,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 13.1
+  },
+  "piano-91-v1": {
+    "lib": "piano",
+    "root": 91,
+    "vel": 1,
+    "dur": 3.2,
+    "gainDb": 13.7
+  },
+  "piano-91-v2": {
+    "lib": "piano",
+    "root": 91,
+    "vel": 2,
+    "dur": 3.2,
+    "gainDb": 10.5
+  },
+  "pizz-69": {
+    "lib": "vsco",
+    "root": 69,
+    "dur": 0.991,
+    "gainDb": 6.7
+  },
+  "pizz-72": {
+    "lib": "vsco",
+    "root": 72,
+    "dur": 1,
+    "gainDb": 5.6
+  },
+  "pizz-76": {
+    "lib": "vsco",
+    "root": 76,
+    "dur": 0.808,
+    "gainDb": 12.1
+  },
+  "pizz-83": {
+    "lib": "vsco",
+    "root": 83,
+    "dur": 0.54,
+    "gainDb": 6.2
+  },
+  "pizz-86": {
+    "lib": "vsco",
+    "root": 86,
+    "dur": 0.639,
+    "gainDb": 8.4
+  },
+  "rhodes-45-v1": {
+    "lib": "rhodes",
+    "root": 45,
+    "vel": 1,
+    "dur": 3,
+    "gainDb": 2.6
+  },
+  "rhodes-45-v2": {
+    "lib": "rhodes",
+    "root": 45,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 1
+  },
+  "rhodes-50-v1": {
+    "lib": "rhodes",
+    "root": 50,
+    "vel": 1,
+    "dur": 2.66,
+    "gainDb": 2.1
+  },
+  "rhodes-50-v2": {
+    "lib": "rhodes",
+    "root": 50,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 2.3
+  },
+  "rhodes-55-v1": {
+    "lib": "rhodes",
+    "root": 55,
+    "vel": 1,
+    "dur": 2.942,
+    "gainDb": 2.2
+  },
+  "rhodes-55-v2": {
+    "lib": "rhodes",
+    "root": 55,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 1.3
+  },
+  "rhodes-59-v1": {
+    "lib": "rhodes",
+    "root": 59,
+    "vel": 1,
+    "dur": 2.942,
+    "gainDb": 2.1
+  },
+  "rhodes-59-v2": {
+    "lib": "rhodes",
+    "root": 59,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 0.9
+  },
+  "rhodes-62-v1": {
+    "lib": "rhodes",
+    "root": 62,
+    "vel": 1,
+    "dur": 3,
+    "gainDb": 2.5
+  },
+  "rhodes-62-v2": {
+    "lib": "rhodes",
+    "root": 62,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 1.3
+  },
+  "rhodes-65-v1": {
+    "lib": "rhodes",
+    "root": 65,
+    "vel": 1,
+    "dur": 3,
+    "gainDb": 1.3
+  },
+  "rhodes-65-v2": {
+    "lib": "rhodes",
+    "root": 65,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 2.7
+  },
+  "rhodes-71-v1": {
+    "lib": "rhodes",
+    "root": 71,
+    "vel": 1,
+    "dur": 3,
+    "gainDb": 3.6
+  },
+  "rhodes-71-v2": {
+    "lib": "rhodes",
+    "root": 71,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 2.7
+  },
+  "rhodes-76-v1": {
+    "lib": "rhodes",
+    "root": 76,
+    "vel": 1,
+    "dur": 2.33,
+    "gainDb": 4.2
+  },
+  "rhodes-76-v2": {
+    "lib": "rhodes",
+    "root": 76,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 2.2
+  },
+  "rhodes-81-v1": {
+    "lib": "rhodes",
+    "root": 81,
+    "vel": 1,
+    "dur": 1.766,
+    "gainDb": 5.4
+  },
+  "rhodes-81-v2": {
+    "lib": "rhodes",
+    "root": 81,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 4.6
+  },
+  "rhodes-86-v1": {
+    "lib": "rhodes",
+    "root": 86,
+    "vel": 1,
+    "dur": 1.772,
+    "gainDb": 9.5
+  },
+  "rhodes-86-v2": {
+    "lib": "rhodes",
+    "root": 86,
+    "vel": 2,
+    "dur": 3,
+    "gainDb": 4.9
+  },
+  "snare-ghost-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 7.5
+  },
+  "snare-v1-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 6.5
+  },
+  "snare-v1-r2": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 4.7
+  },
+  "snare-v2-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 3.4
+  },
+  "snare-v2-r2": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 4.4
+  },
+  "strings-69": {
+    "lib": "vsco",
+    "root": 69,
+    "dur": 4.2,
+    "gainDb": 19.2
+  },
+  "strings-72": {
+    "lib": "vsco",
+    "root": 72,
+    "dur": 4.2,
+    "gainDb": 19.9
+  },
+  "strings-76": {
+    "lib": "vsco",
+    "root": 76,
+    "dur": 4.2,
+    "gainDb": 21.9
+  },
+  "strings-79": {
+    "lib": "vsco",
+    "root": 79,
+    "dur": 4.2,
+    "gainDb": 20.4
+  },
+  "strings-83": {
+    "lib": "vsco",
+    "root": 83,
+    "dur": 4.2,
+    "gainDb": 24.5
+  },
+  "strings-86": {
+    "lib": "vsco",
+    "root": 86,
+    "dur": 4.2,
+    "gainDb": 19.2
+  },
+  "tom-hi-v1-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 6
+  },
+  "tom-hi-v2-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 3
+  },
+  "tom-lo-v1-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 10.7
+  },
+  "tom-lo-v2-r1": {
+    "lib": "drums",
+    "dur": 1.4,
+    "gainDb": 5.5
+  },
+  "voxl-48": {
+    "lib": "vox",
+    "root": 48,
+    "dur": 3.4,
+    "gainDb": 5.8
+  },
+  "voxl-52": {
+    "lib": "vox",
+    "root": 52,
+    "tune": -8,
+    "dur": 3.4,
+    "gainDb": 4.2
+  },
+  "voxl-55": {
+    "lib": "vox",
+    "root": 55,
+    "tune": -35,
+    "dur": 3.4,
+    "gainDb": 1.8
+  },
+  "voxl-58": {
+    "lib": "vox",
+    "root": 58,
+    "tune": -45,
+    "dur": 3.4,
+    "gainDb": 3.8
+  },
+  "voxl-61": {
+    "lib": "vox",
+    "root": 61,
+    "tune": -58,
+    "dur": 3.4,
+    "gainDb": 3.6
+  },
+  "voxl-64": {
+    "lib": "vox",
+    "root": 64,
+    "tune": -63,
+    "dur": 3.4,
+    "gainDb": 5.2
+  },
+  "voxl-67": {
+    "lib": "vox",
+    "root": 67,
+    "tune": -33,
+    "dur": 3.4,
+    "gainDb": 5.1
+  },
+  "voxl-70": {
+    "lib": "vox",
+    "root": 70,
+    "tune": -25,
+    "dur": 3.4,
+    "gainDb": 4.3
+  },
+  "voxs-48-r1": {
+    "lib": "vox",
+    "root": 48,
+    "dur": 0.215,
+    "gainDb": 1.8
+  },
+  "voxs-48-r2": {
+    "lib": "vox",
+    "root": 48,
+    "dur": 0.137,
+    "gainDb": 1.2
+  },
+  "voxs-51-r1": {
+    "lib": "vox",
+    "root": 51,
+    "dur": 0.217,
+    "gainDb": 3.2
+  },
+  "voxs-51-r2": {
+    "lib": "vox",
+    "root": 51,
+    "tune": 100,
+    "dur": 0.217,
+    "gainDb": 3
+  },
+  "voxs-54-r1": {
+    "lib": "vox",
+    "root": 54,
+    "tune": 38,
+    "dur": 0.217,
+    "gainDb": 3.8
+  },
+  "voxs-54-r2": {
+    "lib": "vox",
+    "root": 54,
+    "tune": 80,
+    "dur": 0.216,
+    "gainDb": 2.1
+  },
+  "voxs-57-r1": {
+    "lib": "vox",
+    "root": 57,
+    "tune": -13,
+    "dur": 0.217,
+    "gainDb": 3.6
+  },
+  "voxs-57-r2": {
+    "lib": "vox",
+    "root": 57,
+    "tune": 68,
+    "dur": 0.218,
+    "gainDb": 3.2
+  },
+  "voxs-60-r1": {
+    "lib": "vox",
+    "root": 60,
+    "tune": -70,
+    "dur": 0.217,
+    "gainDb": 2.3
+  },
+  "voxs-60-r2": {
+    "lib": "vox",
+    "root": 60,
+    "tune": 21,
+    "dur": 0.217,
+    "gainDb": 2.3
+  },
+  "voxs-63-r1": {
+    "lib": "vox",
+    "root": 63,
+    "tune": -37,
+    "dur": 0.219,
+    "gainDb": 1.6
+  },
+  "voxs-63-r2": {
+    "lib": "vox",
+    "root": 63,
+    "dur": 0.218,
+    "gainDb": 4.1
+  },
+  "voxs-66-r1": {
+    "lib": "vox",
+    "root": 66,
+    "tune": -33,
+    "dur": 0.219,
+    "gainDb": 4.8
+  },
+  "voxs-66-r2": {
+    "lib": "vox",
+    "root": 66,
+    "tune": -12,
+    "dur": 0.215,
+    "gainDb": 3.2
+  },
+  "voxs-69-r1": {
+    "lib": "vox",
+    "root": 69,
+    "tune": -79,
+    "dur": 0.218,
+    "gainDb": 7.5
+  },
+  "voxs-69-r2": {
+    "lib": "vox",
+    "root": 69,
+    "tune": -47,
+    "dur": 0.216,
+    "gainDb": 6
+  },
+  "wurli-51-mp": {
+    "lib": "wurli",
+    "root": 51,
+    "vel": 1,
+    "tune": 9,
+    "dur": 2.172,
+    "gainDb": -1
+  },
+  "wurli-52-f": {
+    "lib": "wurli",
+    "root": 52,
+    "vel": 2,
+    "dur": 2.365,
+    "gainDb": -0.6
+  },
+  "wurli-56-f": {
+    "lib": "wurli",
+    "root": 56,
+    "vel": 2,
+    "tune": 11,
+    "dur": 2.4,
+    "gainDb": -0.7
+  },
+  "wurli-56-mp": {
+    "lib": "wurli",
+    "root": 56,
+    "vel": 1,
+    "tune": 11,
+    "dur": 2.4,
+    "gainDb": -1
+  },
+  "wurli-61-f": {
+    "lib": "wurli",
+    "root": 61,
+    "vel": 2,
+    "dur": 2.201,
+    "gainDb": -0.9
+  },
+  "wurli-61-mp": {
+    "lib": "wurli",
+    "root": 61,
+    "vel": 1,
+    "dur": 2.071,
+    "gainDb": -1
+  },
+  "wurli-66-mp": {
+    "lib": "wurli",
+    "root": 66,
+    "vel": 1,
+    "dur": 1.479,
+    "gainDb": -1
+  },
+  "wurli-68-f": {
+    "lib": "wurli",
+    "root": 68,
+    "vel": 2,
+    "dur": 2.4,
+    "gainDb": -0.7
+  },
+  "wurli-71-mp": {
+    "lib": "wurli",
+    "root": 71,
+    "vel": 1,
+    "dur": 0.778,
+    "gainDb": -1
+  },
+  "wurli-73-f": {
+    "lib": "wurli",
+    "root": 73,
+    "vel": 2,
+    "dur": 1.8,
+    "gainDb": -1
+  },
+  "wurli-73-mp": {
+    "lib": "wurli",
+    "root": 73,
+    "vel": 1,
+    "dur": 1.055,
+    "gainDb": -0.8
+  },
+  "wurli-79-f": {
+    "lib": "wurli",
+    "root": 79,
+    "vel": 2,
+    "dur": 0.946,
+    "gainDb": -0.9
+  },
+  "wurli-79-mp": {
+    "lib": "wurli",
+    "root": 79,
+    "vel": 1,
+    "tune": 9,
+    "dur": 0.665,
+    "gainDb": -0.7
+  }
+}
