@@ -204,7 +204,7 @@ html, body {
 .logo { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 1rem; font-weight: 400; }
 .logo-names { font-family: var(--pixel); font-size: 22px; line-height: 22px; white-space: nowrap; }
 .logo-names .x { margin: 0 4px; color: var(--print); }
-.logo-sub {
+.logo-sub, .logo-id {
   padding-left: 14px;
   border-left: 1px solid rgba(255, 255, 255, 0.16);
   font-family: var(--din);
@@ -214,6 +214,17 @@ html, body {
   letter-spacing: 0.3em;
   color: var(--print);
   white-space: nowrap;
+}
+.logo-id { letter-spacing: 0.16em; color: #abadb8; }
+
+@media (min-width: 861px) and (max-width: 1200px) {
+  .logo { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 10px; }
+  .logo-names { grid-row: span 2; }
+  .logo-sub, .logo-id { padding-left: 10px; line-height: 18px; }
+}
+@media (max-width: 440px) {
+  .logo { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .logo-id { padding-left: 0; border: 0; line-height: 16px; }
 }
 
 /* 輪到誰：液晶窗，字和燈跟著輪到誰變色；沒在下棋時是琥珀色 */
