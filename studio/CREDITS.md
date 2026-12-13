@@ -1,6 +1,6 @@
 # 取樣來源與授權（studio/）
 
-`studio/samples/` 與 `studio/samples-data.js` 裡的聲音全部來自下列開放授權音色庫：
+公開的 `studio/samples/` 取樣來自下列開放授權音色庫。`studio/samples-meta.json` 記錄播放參數。本機製作用的 `studio/samples-data.js` 還可以包含另有使用條款的合成人聲。
 
 - 依固定 commit 下載。
 - 每檔的 sha256 記在 `tools/studio/cache/manifest.json`（重新下載時產生）。
@@ -41,12 +41,12 @@
 
 ## 歌聲合成（Synthesizer V）
 
-`studio/loops/` 的四段人聲用 Synthesizer V Studio Basic 1.11.2 算出（2026-12-04）。旋律與歌詞為本作原創。
+正式版含四段對局人聲與三段主題曲副歌，使用 Synthesizer V Studio Basic 1.11.2 製作。旋律與歌詞為本作原創。
 
 - 千冬主旋律、千冬和聲：**Synthesizer V AI 花隈千冬 ライト版を使用**（AHS Co., Ltd.）
 - テト Hook、テト人聲切片：**Synthesizer V AI 重音テト ライト版を使用**（AHS Co., Ltd.）
 
-ライト版只能非商業使用，散布時必須保留上面兩行標示。條款原文在聲庫安裝資料夾的 `license.txt`（`VOICE/` 裡有安裝檔，該資料夾不進成品）。
+以上為非商業用途的 Lite 版標示。歌聲適用 [AHS 使用許諾](https://www.ah-soft.com/synth-v/eula.html)、[Basic 與 Lite 版條款](https://www.ah-soft.com/trial/synth-v.html)與[重音テト音源規範](https://kasaneteto.jp/guideline/voice.html)，不適用前述樂器取樣的 CC 授權。製作工程、分軌、循環音檔及含歌聲的開發用資料包只留在本機。
 
 ## 程式產生的聲音
 

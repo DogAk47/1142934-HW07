@@ -252,7 +252,10 @@ export function build({ CACHE, OUT_DIR, DATA_JS, LIBS, noteToMidi }) {
 
   const keys = Object.keys(data).sort();
   const body = keys.map((k) => `${JSON.stringify(k)}:${JSON.stringify(data[k])}`).join(',\n');
-  const metaJson = JSON.stringify(Object.fromEntries(keys.map((k) => [k, meta[k]])));
+  const sortedMeta = Object.fromEntries(keys.map((k) => [k, meta[k]]));
+  const metaJson = JSON.stringify(sortedMeta);
+  // 開發試聽僅需公開取樣的參數，整段人聲由本機單獨打包。
+  fs.writeFileSync(path.join(path.dirname(DATA_JS), 'samples-meta.json'), JSON.stringify(sortedMeta, null, 2) + '\n');
   const loopKeys = Object.keys(loops).sort();
   const loopBody = loopKeys.length
     ? `,\nloops:{\n${loopKeys.map((k) => `${JSON.stringify(k)}:${JSON.stringify(loops[k])}`).join(',\n')}\n}`

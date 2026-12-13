@@ -10,6 +10,16 @@ import { build } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
+// 公開原始碼只有試聽用取樣，避免打包時把正式版的七段歌聲蓋掉。
+const samples = await readFile(path.join(root, 'studio/samples-data.js'), 'utf8').catch((error) => {
+  if (error.code === 'ENOENT') return '';
+  throw error;
+});
+const requiredVocals = ['chifuyu-0', 'chifuyu-7', 'teto-0', 'teto-7', 'theme-chifuyu-0', 'theme-chifuyu-7', 'theme-teto-0'];
+if (requiredVocals.some((key) => !samples.includes(`"${key}":"T2dnUw`))) {
+  throw new Error('缺少正式版人聲，已保留原本的 1142934-HW07.html。開發試聽請使用 npm run dev。');
+}
+
 // 立繪原圖（assets/characters/*.png）比轉檔結果新，就先重新轉檔（tools/art/build-art.mjs，要 ffmpeg）
 {
   const src = path.join(root, 'assets/characters');

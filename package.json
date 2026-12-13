@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "preview:audio": "node tools/studio/prepare-preview.mjs",
+    "predev": "npm run preview:audio",
     "dev": "vite",
+    "prebuild": "npm run preview:audio",
     "build": "vite build",
     "build:offline": "node scripts/offline.mjs",
     "art": "node tools/art/build-art.mjs",
