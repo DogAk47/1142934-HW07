@@ -41,4 +41,8 @@ npm run build:offline  # 打包單檔版；原圖比 game/ 新的話會自動先
 
 ## 授權
 
-選角畫面已署名：「立繪：AI 生成（Codex）。角色：重音テト（線／小山乃舞世／TWINDRILL）、花隈千冬（TOKYO6 ENTERTAINMENT），版權屬各權利方。」
+遊戲內「製作名單」已署名：
+
+- 立繪：AI 生成（Codex；テト待機動畫的部分圖層為 Gemini，圖集在 `teto-demo/`）。
+- 角色：花隈千冬（TOKYO6 ENTERTAINMENT）、重音テト（線／小山乃舞世／TWINDRILL），版權屬各權利方。
+- 重音テト的規範準用 [PCL](https://piapro.jp/license/pcl/summary)，名單依 PCL 的格式標示。

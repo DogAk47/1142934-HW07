@@ -16,6 +16,10 @@
 
 本作為非官方二次創作。花隈千冬的角色權利屬 [TOKYO6 ENTERTAINMENT](https://tokyo6.tokyo/guidelines/)，重音テト的角色權利屬[線、小山乃舞世等權利人，規範由 TWINDRILL 公布](https://kasaneteto.jp/guideline/character.html)。
 
+この作品は[ピアプロ・キャラクター・ライセンス](https://piapro.jp/license/pcl/summary)（準用）に基づいて線／小山乃舞世／TWINDRILLのキャラクター「重音テト」を描いたものです。
+
+立繪為 AI 生成（Codex；テト待機動畫的部分圖層為 Gemini）。
+
 - Synthesizer V AI 花隈千冬 ライト版を使用
 - Synthesizer V AI 重音テト ライト版を使用
 

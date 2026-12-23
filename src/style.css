@@ -916,6 +916,10 @@ body[data-turn="teto"] .sb-icon.teto {
 .credits a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .credits a:hover { color: #fff; }
 .credits a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 2px; }
+/* 視窗矮時只捲名單，標題和「返回」留在畫面內（窄螢幕由 .overlay 整頁捲動） */
+@media (min-width: 861px) {
+  .credits { max-height: calc(100vh - 240px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4a4d57 transparent; }
+}
 
 /* ---------------------------------------------------------------- 結算：勝方角色當主角 */
 
